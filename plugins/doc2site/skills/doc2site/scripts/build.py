@@ -341,8 +341,18 @@ class Renderer:
                 out.append(self.link(t))
             elif kind == "image":
                 out.append(self.image(t))
-            elif kind == "inline_html":      # 只认换行这一个标签，别的原样当文字
-                out.append("<br>" if re.fullmatch(r"(?i)<br\s*/?>", t["raw"].strip()) else esc(t["raw"], quote=False))
+            elif kind == "inline_html":      # 只认换行和图片这两种标签，别的原样当文字
+                raw = t["raw"].strip()
+                before = tokens[i - 2] if i >= 2 else None       # 包在 <a> 里的图片不动：链接没法照样留下，就整个当文字
+                linked = before is not None and before["type"] == "inline_html" and before.get("raw", "").strip().lower().startswith("<a")
+                tag = None if linked else IMG_TAG_RE.fullmatch(raw)
+                shown = self.html_image(tag.group(1)) if tag else None
+                if re.fullmatch(r"(?i)<br\s*/?>", raw):
+                    out.append("<br>")
+                elif shown is not None:
+                    out.append(shown)
+                else:
+                    out.append(esc(t["raw"], quote=False))
             else:   # 以后解析程序多出来的种类：把里面的字留下
                 out.append(self.inline(t.get("children")) if "children" in t else esc(t.get("raw", ""), quote=False))
         return "".join(out)
@@ -373,11 +383,28 @@ class Renderer:
         return text
 
     def image(self, t):
-        url, alt = t["attrs"]["url"], self.plain(t["children"])
-        title = t["attrs"].get("title")
+        return self.picture(t["attrs"]["url"], self.plain(t["children"]), t["attrs"].get("title"))
+
+    def html_image(self, attrs):
+        """原文里用 HTML 写的图片标签（<img src=… alt=…>）。只取地址、说明、标题和宽高，别的属性不要。"""
+        got = img_attrs(attrs)
+        if got is None:
+            return None
+        return self.picture(got["src"], got["alt"], got["title"], got["size"])
+
+    def html_images(self, raw):
+        """一整块 HTML 里只有图片（可以包在 p、div 这类标签里）时，把图片显示出来。夹着别的内容、或者包在链接里，就不动它。"""
+        tags = [img_attrs(a) for a in IMG_TAG_RE.findall(raw)]
+        if not tags or None in tags or IMG_WRAP_RE.sub("", IMG_TAG_RE.sub("", raw)).strip():
+            return None
+        return "<p>" + " ".join(self.picture(g["src"], g["alt"], g["title"], g["size"]) for g in tags) + "</p>"
+
+    def picture(self, url, alt, title, size=""):
+        """一张图。网上的保留地址；文档包里的先记下来，写出页面时再放进去。"""
+        more = (' title="%s"' % esc(title) if title else "") + size
         if re.match(r"(?i)^https?:", url):     # 原文引用的就是网上的图：保留地址，页面联网时才看得到
             self.pkg.remote_images.append({"doc": self.doc.file, "head": self.here(), "alt": alt, "url": url})
-            return '<img src="%s" alt="%s"%s>' % (esc(url), esc(alt), ' title="%s"' % esc(title) if title else "")
+            return '<img src="%s" alt="%s"%s>' % (esc(url), esc(alt), more)
         if re.match(r"(?i)^data:", url):
             self.problems.error(self.where(), "图片要放在文档包的 images 文件夹里，不能把图片的内容直接写在文档里")
             return ""
@@ -394,7 +421,7 @@ class Renderer:
             self.problems.error(self.where(), "浏览器显示不了这种图片（%s），请转成 PNG：%s" % (ext or "没有扩展名", url))
             return ""
         self.pkg.images.setdefault(rel, full)
-        return '<img src="%s" alt="%s"%s>' % ("\0IMG:" + rel + "\0", esc(alt), ' title="%s"' % esc(title) if title else "")
+        return '<img src="%s" alt="%s"%s>' % ("\0IMG:" + rel + "\0", esc(alt), more)
 
     # ---- 块 ----
     def blocks(self, tokens, top=False):
@@ -438,8 +465,9 @@ class Renderer:
                 out.append("<hr>")
             elif kind == "table":
                 out.append(self.table(t))
-            elif kind == "block_html":
-                out.append("<pre><code>" + esc(t["raw"].rstrip("\n"), quote=False) + "</code></pre>")
+            elif kind == "block_html":       # 只有图片的一块显示成图片，别的 HTML 原样当代码显示
+                shown = self.html_images(t["raw"])
+                out.append(shown if shown is not None else "<pre><code>" + esc(t["raw"].rstrip("\n"), quote=False) + "</code></pre>")
             else:
                 out.append("<p>" + (self.inline(t.get("children")) if "children" in t else esc(t.get("raw", ""), quote=False)) + "</p>")
         return "\n".join(out)
@@ -476,6 +504,26 @@ class Renderer:
         inner = self.inline(t["children"])
         self.mute -= 1
         return "<h%d%s>%s</h%d>" % (h["level"], attrs, inner, h["level"])
+
+
+# ---------- 用 HTML 写的图片 ----------
+IMG_TAG_RE = re.compile(r"<img\b([^>]*?)/?>", re.IGNORECASE)
+IMG_ATTR_RE = re.compile(r"""([A-Za-z_:][-\w:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""")
+IMG_WRAP_RE = re.compile(r"</?(?:p|div|center|figure|picture|span)\b[^>]*>|<br\s*/?>", re.IGNORECASE)
+IMG_SIZE_RE = re.compile(r"\d{1,5}(?:px|%)?")
+
+
+def img_attrs(text):
+    """从 <img …> 里取出要用的几样：地址、说明、标题、宽高。没有地址时返回 None。"""
+    got = {}
+    for m in IMG_ATTR_RE.finditer(text):
+        value = next(v for v in m.groups()[1:] if v is not None)
+        got.setdefault(m.group(1).lower(), html.unescape(value))
+    src = got.get("src", "").strip()
+    if not src:
+        return None
+    size = "".join(' %s="%s"' % (k, got[k]) for k in ("width", "height") if IMG_SIZE_RE.fullmatch(got.get(k, "")))
+    return {"src": src, "alt": got.get("alt", ""), "title": got.get("title") or None, "size": size}
 
 
 def whole_word(text, a, b):
@@ -721,6 +769,7 @@ def essence(text, package_side):
         out.append(line)
     text = "\n".join(out)
     text = re.sub(r"(!?\[[^\]]*\])\([^)]*\)", r"\1()", text)          # 图片和链接的地址
+    text = re.sub(r"""(?i)(<img\b[^>]*?\bsrc\s*=\s*)("[^"]*"|'[^']*'|[^\s>]+)""", r'\1""', text)   # 用 HTML 写的图片的地址
     text = text.replace("\\(", "$").replace("\\)", "$").replace("\\[", "$$").replace("\\]", "$$").replace("\\$", "$")
     return re.sub(r"\s+", "", text)
 
