@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="{{语言}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{网站标题}}</title>
+<script>
+try { var t = JSON.parse(localStorage.getItem("docsite.theme")); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}
+try { var w = +JSON.parse(localStorage.getItem("docsite.railw")); if (w >= 12 && w <= 30) document.documentElement.style.setProperty("--rail-w", w + "rem"); } catch (e) {}
+try { var z = [0.875, 1, 1.125, 1.25, 1.5][JSON.parse(localStorage.getItem("docsite.size"))]; if (z) document.documentElement.style.setProperty("--zoom", z); } catch (e) {}
+</script>
+<style>
+/* 版面：左边一栏是目录，每份文档一项，当前文档下面列出它的各级小标题；右边一栏读正文，一次显示一份文档。 */
+:root {
+  --bg: #F2F4F7;
+  --surface: #FFFFFF;
+  --surface-2: #E8ECF1;
+  --ink: #17202B;
+  --ink-2: #485666;
+  --ink-3: #788695;
+  --line: #D4DBE3;
+  --accent: #2C4A93;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #E1E8F7;
+  --jump: #1558D6;
+  --code-bg: #EBEFF3;
+  --paper: #FFFFFF;
+  --font-zh: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Hiragino Sans GB", system-ui, sans-serif;
+  --font-ja: "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, system-ui, sans-serif;
+  --font-en: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Microsoft YaHei UI", monospace;
+  --rail-w: 17.5rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #10151B; --surface: #171E27; --surface-2: #202A35; --ink: #E3E9EF; --ink-2: #A8B5C2; --ink-3: #7B8997;
+    --line: #2B3745; --accent: #8FAEF2; --accent-ink: #0E1726; --accent-soft: #1C2A47; --jump: #8AB4F8; --code-bg: #0C1117;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #10151B; --surface: #171E27; --surface-2: #202A35; --ink: #E3E9EF; --ink-2: #A8B5C2; --ink-3: #7B8997;
+  --line: #2B3745; --accent: #8FAEF2; --accent-ink: #0E1726; --accent-soft: #1C2A47; --jump: #8AB4F8; --code-bg: #0C1117;
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-zh); font-size: 1rem; line-height: 1.8; -webkit-text-size-adjust: 100%; }
+/* 字体跟语言走：<html lang> 定整页的，某份文档语言不同时在它的 <article> 上另写 lang */
+:root:not([lang^="zh"]):not([lang^="ja"]) body { font-family: var(--font-en); }
+:root[lang^="ja"] body, article[lang^="ja"] { font-family: var(--font-ja); }
+article[lang^="zh"] { font-family: var(--font-zh); }
+article[lang^="en"] { font-family: var(--font-en); }
+a { color: var(--accent); text-underline-offset: 0.18em; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.app { height: 100%; display: grid; grid-template-columns: min(var(--rail-w), 50vw) minmax(0, 1fr); }
+
+/* ---------- 目录 ---------- */
+.rail { position: relative; min-height: 0; overflow: hidden; background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+.rail-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 1.1rem 1.1rem 0.9rem; border-bottom: 1px solid var(--line); }
+.brand { min-width: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.45; color: var(--ink); text-decoration: none; letter-spacing: 0.01em; }
+.fold { display: inline-flex; align-items: center; gap: 0.15rem; flex: none; padding: 0.12rem 0.55rem 0.12rem 0.3rem; border: 1px solid var(--line); border-radius: 7px; background: none; cursor: pointer; font-size: 0.8rem; line-height: 1.6; color: var(--ink-2); }
+.fold:hover, .menu:hover { background: var(--surface-2); color: var(--ink); }
+.fold svg, .menu svg { width: 1em; height: 1em; flex: none; }
+.rail nav { flex: 1; min-height: 0; overflow-y: auto; padding: 0.5rem 0.5rem 1rem; }
+/* 目录上面的「搜索」是一个按钮，点了打开搜索页 */
+.find { display: flex; align-items: center; gap: 0.45rem; margin: 0.6rem 0.6rem 0; padding: 0.36rem 0.7rem; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); cursor: pointer; font-size: 0.9rem; color: var(--ink-3); text-align: left; }
+.find:hover { border-color: var(--ink-3); color: var(--ink-2); }
+.find[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.find svg { width: 1em; height: 1em; flex: none; }
+/* 目录右边这条边可以拖，用来改目录的宽度 */
+.grip { position: absolute; top: 0; right: 0; bottom: 0; z-index: 2; width: 7px; cursor: col-resize; touch-action: none; }
+.grip:hover, .grip:focus-visible, [data-drag] .grip { background: color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 0; }
+[data-drag], [data-drag] * { cursor: col-resize !important; user-select: none; }
+/* 一级栏目一行两部分：左边是标题（点了打开这份文档），右边是小箭头（只管展开和收起，可以同时展开多份） */
+.row { display: flex; align-items: stretch; border-radius: 7px; }
+.row:hover { background: var(--surface-2); }
+.row.on { background: var(--accent-soft); }
+.art { flex: 1; min-width: 0; padding: 0.42rem 0.3rem 0.42rem 0.7rem; border-radius: 7px; color: var(--ink); text-decoration: none; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.row.on .art, .row.on .twist { color: var(--accent); }
+.twist { flex: none; display: grid; place-items: center; width: 2rem; border: 0; border-radius: 7px; background: none; cursor: pointer; color: var(--ink-3); }
+.twist:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
+.twist svg { width: 0.8rem; height: 0.8rem; }
+.twist[aria-expanded="true"] svg { transform: rotate(90deg); }
+/* 文档下面的小标题是一棵树。每往下一层：缩进一格，左边多一条竖线，字小一号；
+   一级是粗体，二级是深色字，三级往下是灰字。有下级的栏目右边有小箭头。 */
+.toc, .sub { list-style: none; margin: 0; padding: 0 0 0 0.3rem; border-left: 1px solid var(--line); }
+.toc { margin: 0.2rem 0 0.7rem 0.95rem; }
+.sub { margin: 0.1rem 0 0.3rem 0.7rem; }
+.item { display: flex; align-items: stretch; border-radius: 6px; }
+.item:hover { background: var(--surface-2); }
+.item > a { flex: 1; min-width: 0; padding: 0.2rem 0.3rem 0.2rem 0.5rem; border-radius: 6px; color: var(--ink-2); text-decoration: none; line-height: 1.5; overflow-wrap: anywhere; }
+.item > .twist { width: 1.7rem; border-radius: 6px; }
+.item > .twist svg { width: 0.68rem; height: 0.68rem; }
+.l2 > .item > a { font-size: 0.92rem; color: var(--ink); }
+.l2 + .l2 { margin-top: 0.1rem; }
+.l3 > .item > a { font-size: 0.86rem; }
+.l4 > .item > a { font-size: 0.82rem; }
+.l5 > .item > a, .l6 > .item > a { font-size: 0.79rem; }
+.item.here { background: color-mix(in srgb, var(--accent-soft) 65%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
+.item.here > a, .item.here > .twist { color: var(--accent); }
+.item.here > a { font-weight: 600; }
+
+/* ---------- 正文一栏 ---------- */
+.main { grid-row: 1; grid-column: -2 / -1; min-width: 0; min-height: 0; overflow-y: auto; }
+.bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.55rem clamp(1rem, 4vw, 2.5rem); background: var(--bg); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+.bar .where { flex: 1; min-width: 0; font-size: 0.86rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu { display: none; flex: none; align-items: center; gap: 0.3rem; padding: 0.3rem 0.7rem 0.3rem 0.55rem; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); cursor: pointer; font-size: 0.86rem; color: var(--ink-2); }
+.seg { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 2px; }
+.seg button { border: 0; background: none; padding: 0.22rem 0.8rem; border-radius: 6px; cursor: pointer; font-size: 0.86rem; color: var(--ink-2); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.seg button:disabled { opacity: 0.38; cursor: default; }
+
+/* 字号按钮只改这一栏：--zoom 是倍数，里面的字号和间距都按 em 写，跟着一起变 */
+.page { max-width: 46rem; margin: 0 auto; padding: 1.8rem clamp(1rem, 4vw, 2.5rem) 5rem; font-size: calc(1rem * var(--zoom, 1)); }
+
+/* ---------- 正文里各种内容的样式 ---------- */
+article h1 { margin: 0 0 0.69em; padding-bottom: 0.69em; border-bottom: 1px solid var(--line); font-size: 1.6em; line-height: 1.4; text-wrap: balance; }
+article h2 { margin: 1.97em 0 0; padding-top: 1.14em; border-top: 1px solid var(--line); font-size: 1.32em; line-height: 1.45; text-wrap: balance; }
+article h3 { margin: 1.7em 0 0; font-size: 1.12em; line-height: 1.5; }
+article h4, article h5, article h6 { margin: 1.5em 0 0; line-height: 1.5; }
+article h4 { font-size: 1em; }
+article h5 { font-size: 0.94em; color: var(--ink-2); }
+article h6 { font-size: 0.88em; color: var(--ink-2); }
+article h1 + h2 { margin-top: 0; padding-top: 0; border-top: 0; }
+article h2, article h3, article h4, article h5, article h6 { scroll-margin-top: 4.2rem; }
+article p, article ul, article ol, article blockquote, article pre, article figure, article .scroll, article > img { margin: 0.95em 0 0; }
+article ul, article ol { padding-left: 1.4em; }
+article li + li { margin-top: 0.3em; }
+article li > ul, article li > ol { margin-top: 0.3em; }
+article blockquote { border-left: 3px solid var(--line); padding-left: 0.9em; color: var(--ink-2); }
+article blockquote > :first-child { margin-top: 0; }
+article code { font-family: var(--font-mono); font-size: 0.88em; background: var(--code-bg); padding: 0.08em 0.35em; border-radius: 4px; }
+article pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 0.8em 1em; overflow-x: auto; line-height: 1.65; }
+article pre code { background: none; padding: 0; font-size: 0.86em; }
+.scroll { overflow-x: auto; }
+article table { border-collapse: collapse; font-size: 0.92em; line-height: 1.6; min-width: 100%; }
+article th, article td { border: 1px solid var(--line); padding: 0.45em 0.7em; text-align: left; vertical-align: top; }
+article th { background: var(--surface-2); font-weight: 650; white-space: nowrap; }
+article td { background: var(--surface); }
+article img, article figure svg { display: block; max-width: 100%; height: auto; margin-inline: auto; }
+article img { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+article figure { padding: 1em; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+article figure img { border: 0; border-radius: 0; }
+article figcaption { margin-top: 0.8em; font-size: 0.86em; line-height: 1.6; color: var(--ink-3); text-align: center; }
+/* 公式：脚本转好的放在 .tex 里，点一下在旁边显示原来的代码；转不了的原样放在 .tex-raw 里 */
+.tex { cursor: pointer; border-radius: 4px; }
+.tex:hover { background: color-mix(in srgb, var(--accent-soft) 70%, transparent); }
+.tex-block { display: block; margin: 0.95em 0 0; padding: 0.35em 0; overflow-x: auto; text-align: center; }
+.tex math { font-size: 1.08em; }
+.tex-src { display: inline-block; margin: 0 0.3em; font-family: var(--font-mono); font-size: 0.82em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 4px; padding: 0.05em 0.4em; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; user-select: all; }
+.tex-block + .tex-src { display: block; margin: 0.3em 0 0; text-align: left; }
+article hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0 0; }
+
+/* 正文里的跳转：蓝色的字，点了跳到讲它的那一节，目标闪一下，右下角出现「返回」 */
+article a[href^="#"] { color: var(--jump); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; text-decoration-color: color-mix(in srgb, var(--jump) 40%, transparent); }
+article a[href^="#"]:hover { text-decoration-color: var(--jump); }
+.jump-hit, tr.jump-hit > * { animation: jump-hit 1.8s ease-out 1; }
+@keyframes jump-hit { 0%, 35% { background-color: color-mix(in srgb, var(--jump) 22%, transparent); } 100% { background-color: transparent; } }
+.back { position: fixed; right: 16px; bottom: 16px; z-index: 15; max-width: min(72vw, 22rem); padding: 0.65rem 1rem; border: 1px solid var(--line); border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 0.9rem; font-weight: 600; line-height: 1.2; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.back:hover { opacity: 0.9; }
+
+/* ---------- 搜索页 ----------
+   和正文在同一格里，盖住正文那一栏，目录还在。没输入时，网站的名字和搜索框在中间偏上；有输入后，框移到顶上，下面列结果。 */
+.seek { position: relative; grid-row: 1; grid-column: -2 / -1; z-index: 16; min-width: 0; min-height: 0; overflow-y: auto; background: var(--bg); }
+.seek-in { max-width: 42rem; margin: 0 auto; padding: 24vh 1.2rem 4rem; }
+.seek.has .seek-in { padding-top: 4.2rem; }
+.seek-name { margin: 0 0 1.4rem; font-size: 1.7rem; font-weight: 700; line-height: 1.4; text-align: center; text-wrap: balance; }
+.seek.has .seek-name { display: none; }
+.seek input { display: block; width: 100%; font: inherit; font-size: 1.05rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 0.72rem 1.3rem; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06); }
+.seek input:focus-visible { border-radius: 999px; outline-offset: 0; }
+.seek input::placeholder { color: var(--ink-3); }
+.seek-x { position: absolute; top: 0.8rem; right: 1.1rem; z-index: 1; padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); cursor: pointer; font-size: 0.86rem; color: var(--ink-2); }
+.seek-x:hover { background: var(--surface-2); color: var(--ink); }
+.found { margin-top: 1.1rem; }
+.found .sum { margin: 0 0 0.4rem; padding: 0 0.7rem; font-size: 0.84rem; color: var(--ink-2); }
+.hit { display: block; width: 100%; padding: 0.7rem; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; line-height: 1.6; }
+.hit:hover { background: var(--surface); }
+.hit b { display: block; font-size: 0.82rem; font-weight: 400; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hit span { display: block; margin-top: 0.1rem; font-size: 0.95rem; color: var(--ink); overflow-wrap: anywhere; }
+.hit mark { background: color-mix(in srgb, var(--jump) 24%, transparent); color: inherit; border-radius: 2px; }
+
+.next { display: flex; justify-content: space-between; gap: 1em; margin-top: 3.2em; padding-top: 1.3em; border-top: 1px solid var(--line); font-size: 0.92em; }
+.next a { text-decoration: none; }
+.next a:hover { text-decoration: underline; }
+
+/* 宽屏：目录收起后正文占满，上方出现「目录」按钮用来展开。窄屏：目录是从左边滑出的一层。 */
+@media (min-width: 55.0625em) {
+  [data-rail="off"] .app { grid-template-columns: minmax(0, 1fr); }
+  [data-rail="off"] .rail { display: none; }
+  [data-rail="off"] .menu { display: inline-flex; }
+}
+@media (max-width: 55em) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .rail { position: fixed; inset: 0 auto 0 0; width: min(20rem, 86vw); z-index: 20; transform: translateX(-102%); visibility: hidden; transition: transform 0.18s, visibility 0s 0.18s; box-shadow: 0 0 2.5rem rgba(0, 0, 0, 0.25); }
+  .rail.show { transform: none; visibility: visible; transition: transform 0.18s; }
+  .menu { display: inline-flex; }
+  /* 窄屏的顶栏分两行：上面一行是按钮，下面一行是当前文档的名字。顶栏变高了，跳到小标题时多留一点 */
+  .bar { gap: 0.4rem 0.35rem; padding-inline: 0.75rem; }
+  .menu { padding: 0.3rem 0.5rem; }
+  .bar .where { order: 5; flex-basis: 100%; }
+  .bar .seg { margin-left: auto; }
+  .grip, #find2 span, :root:not([lang^="zh"]):not([lang^="ja"]) #menu span { display: none; }
+  .bar .seg + .seg { margin-left: 0; }
+  .seg button { padding: 0.22rem 0.42rem; }
+  article h2, article h3, article h4, article h5, article h6 { scroll-margin-top: 6.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail { transition: none; }
+  .jump-hit, tr.jump-hit > * { animation: none; }
+}
+@media print {
+  .rail, .bar, .back, .next, .seek { display: none !important; }
+  .app { display: block; height: auto; }
+  .main { overflow: visible; }
+  article[hidden] { display: block !important; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail" id="rail" aria-label="目录" data-t-label="toc">
+    <div class="rail-head">
+      <a class="brand" id="brand" href="#">{{网站标题}}</a>
+      <button class="fold" id="fold" type="button" aria-controls="rail"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.8 3.6 5.4 8l4.4 4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="fold">收起</span></button>
+    </div>
+    <button class="find" id="find" type="button" aria-expanded="false" aria-controls="seek"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.2 10.2 3.3 3.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-t="search">搜索</span></button>
+    <nav id="nav"></nav>
+    <div class="grip" id="grip" role="separator" aria-orientation="vertical" tabindex="0" aria-label="调整目录的宽度" data-t-label="resize"></div>
+  </aside>
+  <main class="main" id="main">
+    <div class="bar">
+      <button class="menu" id="menu" type="button" aria-controls="rail" aria-expanded="true" aria-label="目录" data-t-label="toc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M3 8h10M3 11.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-t="toc">目录</span></button>
+      <button class="menu" id="find2" type="button" aria-label="搜索" data-t-label="search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.2 10.2 3.3 3.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-t="search">搜索</span></button>
+      <div class="where" id="where"></div>
+      <div class="seg" id="size" role="group" aria-label="字号" data-t-label="size">
+        <button type="button" data-size="-1" aria-label="缩小" data-t-label="smaller">A−</button>
+        <button type="button" data-size="0" data-t="reset">默认</button>
+        <button type="button" data-size="1" aria-label="放大" data-t-label="larger">A＋</button>
+      </div>
+      <div class="seg" id="theme" role="group" aria-label="白天或夜间" data-t-label="theme">
+        <button type="button" data-theme-set="light" aria-pressed="false" data-t="light">白天</button>
+        <button type="button" data-theme-set="dark" aria-pressed="false" data-t="dark">夜间</button>
+      </div>
+    </div>
+    <div class="page" id="page">
+{{正文}}
+    </div>
+  </main>
+  <div class="seek" id="seek" role="search" aria-label="搜索" data-t-label="search" hidden>
+    <button class="seek-x" id="seek-x" type="button" data-t="close">关闭</button>
+    <div class="seek-in">
+      <div class="seek-name" id="seek-name"></div>
+      <input id="q" type="search" placeholder="搜索" aria-label="搜索" data-t-placeholder="search" data-t-label="search" autocomplete="off" spellcheck="false">
+      <div class="found" id="found"></div>
+    </div>
+  </div>
+</div>
+<button class="back" id="back" type="button" hidden></button>
+<script>
+(function () {
+  "use strict";
+  var NS = "docsite.";
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem(NS + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  var root = document.documentElement;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (list, fn) { Array.prototype.forEach.call(list, fn); };
+  var main = $("main"), page = $("page"), nav = $("nav"), rail = $("rail");
+  var CHEVRON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.6 10.4 8 6 12.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  /* ---------- 界面文字 ----------
+     按 <html lang> 选一套：zh 开头用中文，ja 开头用日文，其余用英文。 */
+  var TEXT = {
+    zh: { toc: "目录", fold: "收起", light: "白天", dark: "夜间", theme: "白天或夜间", back: "← 返回 ", doc: "第 # 份",
+          size: "字号", smaller: "缩小", larger: "放大", reset: "默认", search: "搜索", count: "# 处", first: "前 # 处", none: "没有找到", close: "关闭", resize: "调整目录的宽度" },
+    ja: { toc: "目次", fold: "閉じる", light: "ライト", dark: "ダーク", theme: "ライトまたはダーク", back: "← 戻る ", doc: "文書 #",
+          size: "文字サイズ", smaller: "小さく", larger: "大きく", reset: "標準", search: "検索", count: "# 件", first: "最初の # 件", none: "見つかりません", close: "閉じる", resize: "目次の幅を変える" },
+    en: { toc: "Contents", fold: "Hide", light: "Light", dark: "Dark", theme: "Light or dark", back: "← Back to ", doc: "Document #",
+          size: "Text size", smaller: "Smaller", larger: "Larger", reset: "Reset", search: "Search", count: "# found", first: "First #", none: "Nothing found", close: "Close", resize: "Resize contents" }
+  };
+  var lang = (root.getAttribute("lang") || "").toLowerCase();
+  var T = lang.indexOf("zh") === 0 ? TEXT.zh : lang.indexOf("ja") === 0 ? TEXT.ja : TEXT.en;
+  each(document.querySelectorAll("[data-t]"), function (el) { el.textContent = T[el.getAttribute("data-t")]; });
+  each(document.querySelectorAll("[data-t-label]"), function (el) { el.setAttribute("aria-label", T[el.getAttribute("data-t-label")]); });
+  each(document.querySelectorAll("[data-t-placeholder]"), function (el) { el.setAttribute("placeholder", T[el.getAttribute("data-t-placeholder")]); });
+
+  /* ---------- 读正文 ----------
+     正文里每个 <article> 是一份文档：它的 <h1> 是目录里的一级栏目，h2 到 h6 是下面的各级栏目。
+     没写 id 的文档和小标题在这里补上（d1、d1-1……）。
+     标题太长时，在标题上写 data-nav="短标题"，目录里显示短的，正文里还是原来的。 */
+  function label(h) { return (h.getAttribute("data-nav") || h.textContent).trim(); }
+  var docs = [], headOf = {}, used = {};
+  if (page.children.length && !page.querySelector(":scope > article")) {   /* 正文没有包在 <article> 里：整个当成一份文档 */
+    var wrap = document.createElement("article");
+    while (page.firstChild) wrap.appendChild(page.firstChild);
+    page.appendChild(wrap);
+  }
+  /* id 没写的补上；和前面重复的换一个，保证每个 id 只有一处 */
+  function fresh(el, base) {
+    var id = el.id, i = 1;
+    if (!id || used[id]) { id = base; while (used[id] || document.getElementById(id)) id = base + "-" + (++i); el.id = id; }
+    used[id] = true;
+  }
+  each(page.children, function (el) {
+    if (el.tagName !== "ARTICLE") return;
+    var n = docs.length + 1;
+    fresh(el, "d" + n);
+    var h1 = el.querySelector("h1"), heads = [], k = 0;
+    each(el.querySelectorAll("h2, h3, h4, h5, h6"), function (h) {
+      k++;
+      fresh(h, el.id + "-" + k);
+      heads.push({ id: h.id, level: +h.tagName.charAt(1), label: label(h), el: h, kids: [], parent: null });
+    });
+    /* 排成一棵树：一个标题挂在它前面最近的、级别比它大的那个标题下面 */
+    var tree = [], path = [];
+    heads.forEach(function (h) {
+      while (path.length && path[path.length - 1].level >= h.level) path.pop();
+      if (path.length) { h.parent = path[path.length - 1]; h.parent.kids.push(h); } else tree.push(h);
+      path.push(h);
+      headOf[h.id] = h;
+    });
+    var title = h1 ? h1.textContent.trim() : T.doc.replace("#", n);
+    docs.push({ id: el.id, el: el, title: title, label: h1 ? label(h1) : title, heads: heads, tree: tree });
+  });
+  function docOf(id) { for (var i = 0; i < docs.length; i++) if (docs[i].id === id) return docs[i]; return null; }
+
+  /* 站外的链接在新窗口打开，不把这个页面换掉 */
+  each(page.querySelectorAll("article a[href]"), function (a) {
+    if (/^(https?:)?\/\//i.test(a.getAttribute("href"))) { a.target = "_blank"; a.rel = "noopener"; }
+  });
+
+  /* 表格外面包一层，太宽时在这一层里横向滚动 */
+  each(page.querySelectorAll("table"), function (t) {
+    if (t.parentNode.classList.contains("scroll")) return;
+    var box = document.createElement("div");
+    box.className = "scroll";
+    t.parentNode.insertBefore(box, t);
+    box.appendChild(t);
+  });
+
+  /* ---------- 关键词跳转 ----------
+     只跳到标题。标题上的 data-key 写着它的关键词，多个用 | 隔开，必须是标题里的字（<h1> 上的指向整份文档）。
+     正文里出现这些词时，在这里统一变成跳到那个标题的链接。规则写死在这里，不靠人逐处加：
+     - 关键词至少两个字符；不是标题里的字的，不算；两个标题都写了同一个词的，这个词不用
+     - 带 data-made 的标题是原文没有、后来起的：它的关键词还必须在它管的那一段原文里出现过，否则不算
+     - 长的词先认；英文和数字要是完整的词，夹在更长的词里（如 SKILL.md 里的 skill）不算
+     - 标题、代码、表头、图、已有的链接里的字不动
+     - 目标是当前这一节或者它的上级时不加；同一个目标，一个小节里只加第一次 */
+  var keyOf = {}, clash = {};
+  /* 每个标题管的正文：从它开始，到下一个同级或更高级的标题为止，下面各级小节的正文也算，标题本身的字不算 */
+  docs.forEach(function (d) {
+    var cur = null, w = document.createTreeWalker(d.el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, null);
+    d.body = "";
+    d.heads.forEach(function (h) { h.body = ""; });
+    for (var n = w.nextNode(); n; n = w.nextNode()) {
+      if (n.nodeType === 1) { if (headOf[n.id] && headOf[n.id].el === n) cur = headOf[n.id]; continue; }
+      if (n.parentElement.closest("h1, h2, h3, h4, h5, h6")) continue;
+      var t = n.nodeValue.toLowerCase();
+      d.body += t;
+      for (var h = cur; h; h = h.parent) h.body += t;
+    }
+  });
+  function readKeys(h, id, body) {
+    var title = h.textContent.toLowerCase(), made = h.hasAttribute("data-made");
+    (h.getAttribute("data-key") || "").split("|").forEach(function (k) {
+      k = k.trim().toLowerCase();
+      if (k.length < 2 || title.indexOf(k) < 0 || (made && body.indexOf(k) < 0)) return;
+      if (keyOf[k] && keyOf[k] !== id) clash[k] = true;
+      keyOf[k] = id;
+    });
+  }
+  docs.forEach(function (d) {
+    var h1 = d.el.querySelector("h1");
+    if (h1) readKeys(h1, d.id, d.body);
+    d.heads.forEach(function (h) { readKeys(h.el, h.id, h.body); });
+  });
+  var keys = Object.keys(keyOf).filter(function (k) { return !clash[k]; }).sort(function (a, b) { return b.length - a.length; });
+  if (keys.length) {
+    var keyRe = new RegExp(keys.map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|"), "gi");
+    var WORD = /[A-Za-z0-9_]/, JOINT = /[.\-]/;
+    var whole = function (t, from, to) {
+      if (WORD.test(t.charAt(from)) && (WORD.test(t.charAt(from - 1)) || (JOINT.test(t.charAt(from - 1)) && WORD.test(t.charAt(from - 2))))) return false;
+      if (WORD.test(t.charAt(to - 1)) && (WORD.test(t.charAt(to)) || (JOINT.test(t.charAt(to)) && WORD.test(t.charAt(to + 1))))) return false;
+      return true;
+    };
+    docs.forEach(function (d) {
+      var cur = null, list = [], seen = {}, w = document.createTreeWalker(d.el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, null);
+      for (var n = w.nextNode(); n; n = w.nextNode()) {
+        if (n.nodeType === 1) { if (headOf[n.id] && headOf[n.id].el === n) cur = headOf[n.id]; continue; }
+        if (/\S/.test(n.nodeValue) && !n.parentElement.closest("h1, h2, h3, h4, h5, h6, a, code, pre, th, figure, svg, button, math, .tex-src")) list.push({ node: n, head: cur });
+      }
+      list.forEach(function (it) {
+        var text = it.node.nodeValue, sec = it.head ? it.head.id : d.id, out = null, pos = 0, m;
+        keyRe.lastIndex = 0;
+        while ((m = keyRe.exec(text))) {
+          var id = keyOf[m[0].toLowerCase()], from = m.index, to = from + m[0].length, own = id === d.id;
+          for (var h = it.head; h && !own; h = h.parent) own = h.id === id;
+          if (!whole(text, from, to)) { keyRe.lastIndex = from + 1; continue; }
+          if (own || seen[sec + " " + id]) continue;
+          seen[sec + " " + id] = true;
+          out = out || document.createDocumentFragment();
+          out.appendChild(document.createTextNode(text.slice(pos, from)));
+          var a = document.createElement("a");
+          a.setAttribute("href", "#" + id);
+          a.textContent = m[0];
+          out.appendChild(a);
+          pos = to;
+        }
+        if (out) { out.appendChild(document.createTextNode(text.slice(pos))); it.node.parentNode.replaceChild(out, it.node); }
+      });
+    });
+  }
+
+  /* ---------- 目录 ----------
+     每份文档一行，下面是它的小标题排成的树。凡是有下级的栏目，右边都有一个小箭头，单独管它下面那一层的展开和收起。
+     open 记每个栏目是不是展开着，各记各的：文档默认收起，打开哪份展开哪份；小标题默认展开。 */
+  var shown = null, open = {};
+  function branch(nodes, id, depth) {
+    var s = '<ul class="' + (depth === 2 ? "toc" : "sub") + '" id="' + id + '">';
+    nodes.forEach(function (h) {
+      if (h.kids.length) open[h.id] = true;
+      s += '<li class="l' + Math.min(depth, 6) + '"><div class="item" data-head="' + esc(h.id) + '"><a href="#' + esc(h.id) + '">' + esc(h.label) + "</a>" +
+        (h.kids.length ? '<button class="twist" type="button" data-fold="' + esc(h.id) + '" aria-controls="sub-' + esc(h.id) + '" aria-label="' + esc(h.label) + '">' + CHEVRON + "</button>" : "") + "</div>" +
+        (h.kids.length ? branch(h.kids, "sub-" + esc(h.id), depth + 1) : "") + "</li>";
+    });
+    return s + "</ul>";
+  }
+  var html = "";
+  docs.forEach(function (d) {
+    html += '<div class="row" data-doc="' + d.id + '"><a class="art" href="#' + d.id + '">' + esc(d.label) + "</a>" +
+      (d.heads.length ? '<button class="twist" type="button" data-fold="' + d.id + '" aria-controls="toc-' + d.id + '" aria-label="' + esc(d.label) + '">' + CHEVRON + "</button>" : "") + "</div>";
+    if (d.heads.length) html += branch(d.tree, "toc-" + d.id, 2);
+  });
+  nav.innerHTML = html;
+
+  var next = document.createElement("div");
+  next.className = "next";
+  page.appendChild(next);
+
+  function paintNav() {
+    each(nav.querySelectorAll(".row"), function (row) {
+      var on = row.getAttribute("data-doc") === shown, a = row.querySelector(".art");
+      row.classList.toggle("on", on);
+      if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    each(nav.querySelectorAll(".twist"), function (tw) {
+      var isOpen = !!open[tw.getAttribute("data-fold")];
+      tw.setAttribute("aria-expanded", isOpen);
+      $(tw.getAttribute("aria-controls")).hidden = !isOpen;
+    });
+  }
+  function show(id) {
+    var d = docOf(id);
+    if (!d) return;
+    if (shown !== id) {
+      shown = id; open[id] = true;
+      docs.forEach(function (x) { x.el.hidden = x.id !== id; });
+      $("where").textContent = d.title;
+      var i = docs.indexOf(d), p = docs[i - 1], n = docs[i + 1];
+      next.hidden = !p && !n;
+      next.innerHTML = "<span>" + (p ? '<a href="#' + p.id + '">← ' + esc(p.title) + "</a>" : "") + "</span><span>" +
+        (n ? '<a href="#' + n.id + '">' + esc(n.title) + " →</a>" : "") + "</span>";
+    }
+    paintNav();
+    spy();
+  }
+  function setHash(id) { try { history.replaceState(null, "", "#" + id); } catch (e) {} }
+  /* 把 el 显示出来：el 可以是一份文档、一个小标题，或者正文里的任意一块（搜索结果）。
+     小标题滚到顶上；正文里的一块滚到中间，上下文都看得见。 */
+  function reveal(el, center) {
+    var art = el.closest("article"), head = headOf[el.id];
+    show(art.id);
+    if (head) {   /* 目标在收起的栏目里时，把它上面的几层展开 */
+      open[art.id] = true;
+      for (var p = head.parent; p; p = p.parent) open[p.id] = true;
+      paintNav();
+    }
+    if (el === art) main.scrollTop = 0; else el.scrollIntoView({ block: center ? "center" : "start" });
+    pin = head ? { id: el.id, y: main.scrollTop } : null;
+    spy();
+  }
+  function go(id) { show(id); main.scrollTop = 0; pin = null; setHash(id); spy(); }
+
+  /* 目录里标出正在读的那一节。刚从目录或蓝字跳到某一节时标那一节（靠近页尾的小节滚不到顶上），
+     自己再滚动一段之后，改回按位置判断。 */
+  var ticking = false, pin = null;
+  function spy() {
+    var d = docOf(shown), cur = null;
+    if (!d) return;
+    if (pin && Math.abs(main.scrollTop - pin.y) > 40) pin = null;
+    var top = main.getBoundingClientRect().top + 90;
+    d.heads.forEach(function (h) { if (h.el.getBoundingClientRect().top <= top) cur = h.id; });
+    if (pin) cur = pin.id;
+    /* 正在读的小节如果收在别的栏目里看不见，就标它上面最近的、看得见的那一层 */
+    var h = cur ? headOf[cur] : null;
+    for (var p = h && h.parent; p; p = p.parent) if (!open[p.id]) h = p;
+    each(nav.querySelectorAll(".item"), function (it) { it.classList.toggle("here", !!h && it.getAttribute("data-head") === h.id); });
+  }
+  main.addEventListener("scroll", function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () { ticking = false; spy(); });
+  }, { passive: true });
+
+  /* ---------- 正文里的跳转和返回 ----------
+     点正文里指向页内的链接：记住现在的位置，跳到目标，目标闪一下。
+     右下角的「返回」回到跳之前的位置，可以连续返回，最多记 30 步。从目录切换不清掉这些记录。 */
+  var backStack = [], backBtn = $("back");
+  function paintBack() {
+    var last = backStack[backStack.length - 1];
+    backBtn.hidden = !last;
+    if (last) backBtn.textContent = T.back + docOf(last.doc).label;
+  }
+  function jump(target, center) {
+    /* 位置记两样：滚了多少，和当时一共能滚多少。回来时如果字号改过、页面变长了，按比例算 */
+    backStack.push({ doc: shown, y: main.scrollTop, max: main.scrollHeight - main.clientHeight });
+    if (backStack.length > 30) backStack.shift();
+    reveal(target, center);
+    var hit = target.tagName === "ARTICLE" ? target.querySelector("h1") || target : target;
+    hit.classList.remove("jump-hit"); void hit.offsetWidth; hit.classList.add("jump-hit");
+    setHash(target.id || target.closest("article").id);
+    paintBack();
+  }
+  backBtn.addEventListener("click", function () {
+    var last = backStack.pop();
+    if (!last) return;
+    show(last.doc);
+    var max = main.scrollHeight - main.clientHeight;
+    main.scrollTop = last.max > 0 && max !== last.max ? last.y / last.max * max : last.y;
+    pin = null;
+    setHash(last.doc);
+    spy();
+    paintBack();
+  });
+
+  /* ---------- 点击 ---------- */
+  var wide = window.matchMedia ? window.matchMedia("(min-width: 55.0625em)") : { matches: true };
+  function paintFold() {
+    var open = wide.matches ? root.getAttribute("data-rail") !== "off" : rail.classList.contains("show");
+    $("menu").setAttribute("aria-expanded", open);
+  }
+  function closeDrawer() { rail.classList.remove("show"); paintFold(); }
+  document.addEventListener("click", function (e) {
+    var tex = e.target.closest ? e.target.closest(".tex") : null;
+    if (tex) {   /* 点公式：在它后面显示原来的代码；再点收起 */
+      var after = tex.nextElementSibling;
+      if (after && after.classList.contains("tex-src")) after.remove();
+      else { var src = document.createElement("code"); src.className = "tex-src"; src.textContent = tex.getAttribute("data-tex"); tex.after(src); }
+      return;
+    }
+    var tw = e.target.closest ? e.target.closest(".twist") : null;
+    if (tw) { var fold = tw.getAttribute("data-fold"); open[fold] = !open[fold]; paintNav(); spy(); return; }   /* 小箭头：只展开或收起，不换文档、不滚动 */
+    var a = e.target.closest ? e.target.closest('a[href^="#"]') : null;
+    if (!a) return;
+    if (!seek.hidden && a.closest("#rail")) showSeek(false);
+    if (a.id === "brand") { e.preventDefault(); if (docs.length) go(docs[0].id); closeDrawer(); return; }
+    var id = a.getAttribute("href").slice(1);
+    try { id = decodeURIComponent(id); } catch (err) {}
+    var target = id ? document.getElementById(id) : null;
+    if (!target || !page.contains(target) || !target.closest("article")) return;
+    e.preventDefault();
+    if (a.closest("#nav")) {
+      /* 各级一个规矩：点别的栏目是过去（并展开它），再点当前的栏目是收起或展开它下面一层 */
+      var kids = headOf[id] && headOf[id].kids.length;
+      if (a.classList.contains("art")) {
+        if (shown !== id) { go(id); closeDrawer(); }
+        else if ($("toc-" + id)) { open[id] = !open[id]; paintNav(); }
+        else main.scrollTop = 0;
+      }
+      else if (kids && a.parentNode.classList.contains("here")) { open[id] = !open[id]; paintNav(); spy(); }
+      else { if (kids) open[id] = true; reveal(target); setHash(id); closeDrawer(); }
+      return;
+    }
+    if (a.closest(".next")) { go(target.closest("article").id); return; }
+    jump(target);
+  });
+
+  /* ---------- 收起和展开整个目录 ---------- */
+  if (store.get("rail", "on") === "off") root.setAttribute("data-rail", "off");
+  $("fold").addEventListener("click", function () {
+    if (wide.matches) { root.setAttribute("data-rail", "off"); store.set("rail", "off"); } else rail.classList.remove("show");
+    paintFold();
+  });
+  $("menu").addEventListener("click", function (e) {
+    e.stopPropagation();
+    if (wide.matches) { root.removeAttribute("data-rail"); store.set("rail", "on"); } else rail.classList.toggle("show");
+    paintFold();
+  });
+  main.addEventListener("click", closeDrawer);
+
+  /* ---------- 白天和夜间 ---------- */
+  var dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function paintTheme() {
+    var now = root.getAttribute("data-theme") || (dark && dark.matches ? "dark" : "light");
+    each($("theme").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-theme-set") === now); });
+  }
+  $("theme").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button[data-theme-set]") : null;
+    if (!b) return;
+    root.setAttribute("data-theme", b.getAttribute("data-theme-set"));
+    store.set("theme", b.getAttribute("data-theme-set"));
+    paintTheme();
+  });
+  if (dark && dark.addEventListener) dark.addEventListener("change", paintTheme);
+
+  /* ---------- 搜索 ----------
+     全部文档一起搜。正文按块来分：一个标题、一个段落、一条列表项、表格的一行、一段代码，各算一块。
+     输入里用空格隔开几个词时，要同一块里都出现才算。不分大小写。
+     搜索在单独的一页上：点「搜索」打开，中间一个框；点一条结果，关掉搜索页，跳到那一块，那一块闪一下，可以用「返回」回来。 */
+  var BLOCK = "h1, h2, h3, h4, h5, h6, p, li, tr, pre, figcaption, dt, dd, blockquote";
+  var blocks = [];
+  docs.forEach(function (d) {
+    var seen = new Map(), head = null, lastTex = null, walker = document.createTreeWalker(d.el, NodeFilter.SHOW_TEXT, null);
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!/\S/.test(node.nodeValue)) continue;
+      var tex = node.parentElement.closest(".tex"), piece = node.nodeValue;
+      if (tex) {   /* 公式：排好版的那些字不算，整个公式只按原来的代码算一次 */
+        if (tex === lastTex) continue;
+        lastTex = tex;
+        piece = " " + tex.getAttribute("data-tex") + " ";
+      }
+      var el = (tex || node.parentElement).closest(BLOCK) || tex;
+      if (!el || !d.el.contains(el)) continue;
+      var b = seen.get(el);
+      if (!b) {
+        if (/^H[1-6]$/.test(el.tagName)) head = headOf[el.id] || null;
+        b = { doc: d, el: el, head: head, text: "", cell: null };
+        seen.set(el, b);
+        blocks.push(b);
+      }
+      var cell = node.parentElement.closest("td, th");
+      if (b.text && cell !== b.cell) b.text += " ";
+      b.cell = cell;
+      b.text += piece.replace(/\s+/g, " ");
+    }
+  });
+  blocks.forEach(function (b) { b.text = b.text.trim(); b.low = b.text.toLowerCase(); });
+
+  var seek = $("seek"), q = $("q"), found = $("found"), hits = [], seekFrom = null;
+  $("seek-name").textContent = $("brand").textContent;
+  function snippet(b, terms) {
+    var at = b.low.indexOf(terms[0]), from = Math.max(0, at - 28), s = b.text.slice(from, from + 120), low = s.toLowerCase(), marks = [];
+    terms.forEach(function (t) { for (var i = low.indexOf(t); i >= 0; i = low.indexOf(t, i + t.length)) marks.push([i, i + t.length]); });
+    marks.sort(function (x, y) { return x[0] - y[0]; });
+    var out = from ? "…" : "", pos = 0;
+    marks.forEach(function (m) {
+      if (m[0] < pos) return;
+      out += esc(s.slice(pos, m[0])) + "<mark>" + esc(s.slice(m[0], m[1])) + "</mark>";
+      pos = m[1];
+    });
+    return out + esc(s.slice(pos)) + (from + 120 < b.text.length ? "…" : "");
+  }
+  function search() {
+    var terms = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    seek.classList.toggle("has", terms.length > 0);
+    hits = terms.length ? blocks.filter(function (b) { return terms.every(function (t) { return b.low.indexOf(t) >= 0; }); }) : [];
+    var html = "";
+    if (terms.length) {
+      html = '<p class="sum">' + (!hits.length ? T.none : hits.length > 60 ? T.first.replace("#", 60) : T.count.replace("#", hits.length)) + "</p>";
+      hits.slice(0, 60).forEach(function (b, i) {
+        html += '<button class="hit" type="button" data-hit="' + i + '"><b>' + esc(b.doc.label + (b.head ? " › " + b.head.label : "")) + "</b><span>" + snippet(b, terms) + "</span></button>";
+      });
+    }
+    found.innerHTML = html;
+    seek.scrollTop = 0;
+  }
+  /* 搜索页盖在正文那一栏上，目录一直在。打开：上次搜的词和结果还在，光标进搜索框并选中里面的字。
+     关掉：正文还在原来的位置。搜索页开着时点目录里的栏目，搜索页关掉，照常过去。 */
+  function showSeek(on) { seek.hidden = !on; main.inert = on; $("find").setAttribute("aria-expanded", on); }
+  function openSeek() { seekFrom = document.activeElement; closeDrawer(); showSeek(true); q.focus(); q.select(); }
+  function closeSeek() { showSeek(false); if (seekFrom && seekFrom.focus) seekFrom.focus(); }
+  function pick(i) { if (!hits[i]) return; showSeek(false); jump(hits[i].el, true); }
+  $("find").addEventListener("click", openSeek);
+  $("find2").addEventListener("click", openSeek);
+  $("seek-x").addEventListener("click", closeSeek);
+  q.addEventListener("input", search);
+  q.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing) pick(0); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !e.isComposing && !seek.hidden) closeSeek(); });
+  found.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".hit") : null;
+    if (b) pick(+b.getAttribute("data-hit"));
+  });
+
+  /* ---------- 拖动改目录的宽度 ----------
+     拖目录右边那条边。最窄 12rem，最宽 30rem，也不超过窗口的一半。双击那条边回到默认的宽度。
+     宽度按 rem 记在浏览器里。那条边也能用键盘：聚焦后按左右方向键。窄屏时目录是滑出的一层，不能拖。 */
+  var grip = $("grip"), RAIL_MIN = 12, RAIL_MAX = 30, RAIL_DEF = 17.5;
+  function rem() { return parseFloat(getComputedStyle(root).fontSize) || 16; }
+  function setRail(w) {
+    w = Math.max(RAIL_MIN, Math.min(RAIL_MAX, window.innerWidth / 2 / rem(), Math.round(w * 4) / 4));
+    root.style.setProperty("--rail-w", w + "rem");
+    grip.setAttribute("aria-valuenow", w);
+    return w;
+  }
+  var railW = +store.get("railw", RAIL_DEF);
+  if (!(railW >= RAIL_MIN && railW <= RAIL_MAX)) railW = RAIL_DEF;
+  root.style.setProperty("--rail-w", railW + "rem");
+  grip.setAttribute("aria-valuemin", RAIL_MIN);
+  grip.setAttribute("aria-valuemax", RAIL_MAX);
+  grip.setAttribute("aria-valuenow", railW);
+  grip.addEventListener("pointerdown", function (e) {
+    if (e.button) return;
+    e.preventDefault();
+    var left = rail.getBoundingClientRect().left;
+    var move = function (ev) { railW = setRail((ev.clientX - left) / rem()); };
+    var up = function () {
+      root.removeAttribute("data-drag");
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+      grip.removeEventListener("pointercancel", up);
+      store.set("railw", railW);
+    };
+    root.setAttribute("data-drag", "");
+    try { grip.setPointerCapture(e.pointerId); } catch (err) {}
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+    grip.addEventListener("pointercancel", up);
+  });
+  grip.addEventListener("dblclick", function () { railW = setRail(RAIL_DEF); store.set("railw", railW); });
+  grip.addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    railW = setRail(railW + (e.key === "ArrowLeft" ? -1 : 1));
+    store.set("railw", railW);
+  });
+
+  /* ---------- 字号 ----------
+     只改正文一栏，目录和按钮不变。五档，「默认」回到原来的大小。选的档位记在浏览器里。
+     改的时候，把眼下最上面的那一块留在原处，不让读到的位置跑掉。 */
+  var SIZES = [0.875, 1, 1.125, 1.25, 1.5], size = store.get("size", 1);
+  if (!(size >= 0 && size < SIZES.length && SIZES[size])) size = 1;
+  function paintSize() {
+    root.style.setProperty("--zoom", SIZES[size]);
+    each($("size").querySelectorAll("button"), function (b) {
+      var d = +b.getAttribute("data-size");
+      b.disabled = d < 0 ? size === 0 : d > 0 ? size === SIZES.length - 1 : size === 1;
+    });
+  }
+  $("size").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button[data-size]") : null;
+    if (!b || b.disabled) return;
+    var d = +b.getAttribute("data-size"), line = main.getBoundingClientRect().top + 60, keep = null, was = 0, cur = docOf(shown);
+    if (cur) each(cur.el.querySelectorAll(BLOCK), function (el) {
+      if (!keep && el.getBoundingClientRect().bottom > line) { keep = el; was = el.getBoundingClientRect().top; }
+    });
+    size = d ? size + d : 1;
+    store.set("size", size);
+    paintSize();
+    if (keep) main.scrollTop += keep.getBoundingClientRect().top - was;
+    pin = null;
+    spy();
+  });
+
+  /* ---------- 打开页面，或者地址里 # 后面的部分变了 ---------- */
+  function route() {
+    var id = location.hash.slice(1);
+    try { id = decodeURIComponent(id); } catch (e) {}
+    var el = id ? document.getElementById(id) : null;
+    if (!seek.hidden) showSeek(false);
+    if (el && page.contains(el) && el.closest("article")) reveal(el);
+    else if (docs.length) { show(docs[0].id); main.scrollTop = 0; }
+  }
+  window.addEventListener("hashchange", route);
+  paintTheme();
+  paintFold();
+  paintSize();
+  route();
+})();
+</script>
+</body>
+</html>

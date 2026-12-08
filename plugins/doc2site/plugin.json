@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "doc2site",
+  "version": "0.1.0",
+  "description": "Turn documents into a single-page reading site with a table of contents, search and keyword jumps.",
+  "author": {
+    "name": "chenyihang98-pixel",
+    "url": "https://github.com/chenyihang98-pixel"
+  },
+  "repository": "https://github.com/chenyihang98-pixel/agent-skills",
+  "license": "MIT",
+  "keywords": [
+    "documents",
+    "markdown",
+    "html",
+    "reading"
+  ]
+}

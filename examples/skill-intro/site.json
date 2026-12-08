@@ -1,0 +1,5 @@
+{
+  "title": "Skill 入门",
+  "lang": "zh-CN",
+  "docs": ["01-skill.md", "02-plugin.md", "03-doc2site.md"]
+}
