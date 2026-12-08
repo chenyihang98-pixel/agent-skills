@@ -119,6 +119,26 @@ def split_marks(text):
     return "\n".join(lines), heads
 
 
+# ---------- 认公式的规则 ----------
+# 单独一行的：上下各一行 $$。行内的：$…$，而且开头的 $ 后面不能是空白，结尾的 $ 前面不能是空白、后面不能是数字。
+# 这样「从 $0.10 降到 $0.029」这种价钱不会被当成公式。
+MATH_BLOCK = r"^ {0,3}\$\$[ \t]*\n(?P<math_text>[\s\S]+?)\n\$\$[ \t]*$"
+MATH_INLINE = r"\$(?!\s)(?P<math_text>(?:\\.|[^$\\\n])+?)(?<!\s)\$(?!\d)"
+
+
+def math_plugin(md):
+    def block(parser, m, state):
+        state.append_token({"type": "block_math", "raw": m.group("math_text")})
+        return m.end() + 1
+
+    def inline(parser, m, state):
+        state.append_token({"type": "inline_math", "raw": m.group("math_text")})
+        return m.end()
+
+    md.block.register("block_math", MATH_BLOCK, block, before="list")
+    md.inline.register("inline_math", MATH_INLINE, inline, before="link")
+
+
 # ---------- 公式 ----------
 BLOCKED = {r"\def", r"\newcommand", r"\newenvironment", r"\DeclareMathOperator", r"\href", r"\class",
            r"\style", r"\unicode", r"\verb"}
@@ -197,7 +217,9 @@ class Renderer:
         out = []
         for t in tokens or []:
             kind = t["type"]
-            if kind in ("text", "codespan", "inline_html", "block_code", "block_html"):
+            if kind == "inline_html" and re.fullmatch(r"(?i)<br\s*/?>", t.get("raw", "").strip()):
+                out.append(" ")
+            elif kind in ("text", "codespan", "inline_html", "block_code", "block_html"):
                 out.append(t.get("raw", ""))
             elif kind in ("inline_math", "block_math"):
                 out.append("$" + t.get("raw", "") + "$")
@@ -234,8 +256,8 @@ class Renderer:
                 out.append(self.link(t))
             elif kind == "image":
                 out.append(self.image(t))
-            elif kind == "inline_html":
-                out.append(esc(t["raw"], quote=False))
+            elif kind == "inline_html":      # 只认换行这一个标签，别的原样当文字
+                out.append("<br>" if re.fullmatch(r"(?i)<br\s*/?>", t["raw"].strip()) else esc(t["raw"], quote=False))
             else:   # 以后解析程序多出来的种类：把里面的字留下
                 out.append(self.inline(t.get("children")) if "children" in t else esc(t.get("raw", ""), quote=False))
         return "".join(out)
@@ -266,8 +288,11 @@ class Renderer:
     def image(self, t):
         url, alt = t["attrs"]["url"], self.plain(t["children"])
         title = t["attrs"].get("title")
-        if re.match(r"(?i)^(https?:|data:)", url):
-            self.problems.error(self.where(), "图片要放在文档包的 images 文件夹里，不能引用网上的地址：" + url)
+        if re.match(r"(?i)^https?:", url):     # 原文引用的就是网上的图：保留地址，页面联网时才看得到
+            self.pkg.remote_images.append({"doc": self.doc.file, "url": url})
+            return '<img src="%s" alt="%s"%s>' % (esc(url), esc(alt), ' title="%s"' % esc(title) if title else "")
+        if re.match(r"(?i)^data:", url):
+            self.problems.error(self.where(), "图片要放在文档包的 images 文件夹里，不能把图片的内容直接写在文档里")
             return ""
         rel = os.path.normpath(unquote(url)).replace("\\", "/")
         full = os.path.join(self.pkg.root, rel)
@@ -366,7 +391,7 @@ class Package:
     def __init__(self, root):
         self.root = os.path.abspath(root)
         self.title, self.lang, self.docs, self.by_file = "", "", [], {}
-        self.images, self.formulas, self.dead_links = {}, [], []
+        self.images, self.formulas, self.dead_links, self.remote_images = {}, [], [], []
         self.compared, self.not_compared = [], []
 
 
@@ -421,7 +446,7 @@ def load(root, problems):
 
 def parse(pkg, problems):
     """读每份文档，取出标注，解析结构，检查标题。"""
-    md = mistune.create_markdown(renderer="ast", plugins=["table", "strikethrough", "math"])
+    md = mistune.create_markdown(renderer="ast", plugins=["table", "strikethrough", math_plugin])
     for doc in pkg.docs:
         path = os.path.join(pkg.root, doc.file)
         doc.tokens, doc.marks, doc.heads, doc.seen, doc.count, doc.body = [], [], [], 0, 0, ""
@@ -649,7 +674,7 @@ def main():
         return 1
     heads = [h for d in pkg.docs for h in d.heads]
     done = [f for f in pkg.formulas if f["ok"]]
-    print("文档 %d 份，标题 %d 个（后来起的 %d 个），关键词 %d 个，图片 %d 张，公式 %d 个（排好版 %d 个，保留原码 %d 个）" % (
+    print("文档 %d 份，标题 %d 个（后来起的 %d 个），关键词 %d 个，放进包里的图片 %d 张，公式 %d 个（排好版 %d 个，保留原码 %d 个）" % (
         len(pkg.docs), len(heads), sum(1 for h in heads if h["made"]), sum(len(h["key"]) for h in heads),
         len(pkg.images), len(pkg.formulas), len(done), len(pkg.formulas) - len(done)))
     for names, source in pkg.compared:
@@ -659,6 +684,8 @@ def main():
     for f in pkg.formulas:
         if not f["ok"]:
             print("保留原码的公式：%s %s（%s）" % (f["doc"], f["source"], f["why"]))
+    for r in pkg.remote_images:
+        print("要联网才看得到的图：%s 里的 %s" % (r["doc"], r["url"]))
     for d in pkg.dead_links:
         print("没做成链接：%s 里指向 %s 的链接，页面上打不开，只留了字" % (d["doc"], d["url"]))
     if result:
