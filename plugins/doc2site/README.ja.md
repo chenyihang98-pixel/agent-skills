@@ -9,7 +9,7 @@
 <p align="center"><a href="../../README.ja.md">agent-skills</a> に含まれるスキルです</p>
 
 <p align="center">
-  <img src="images/demo.png" alt="doc2site が生成したページ" width="880">
+  <img src="images/demo.ja.png" alt="doc2site が生成したページ" width="880">
 </p>
 
 PDF、Word、Markdown、またはチャットに貼り付けたテキストを入力すると、Web ページを 1 つ出力します。左側の目次は見出しから生成し、本文は原文のまま変更しません。
@@ -27,14 +27,24 @@ PDF、Word、Markdown、またはチャットに貼り付けたテキストを�
 
 ## デモ
 
-LLM を解説する記事 7 本を入力とし、エージェントに「この 7 本の文書をサイトにして」と指示して、2 つのモデルで 1 回ずつ実行しました。生成されたページは次のとおりです。
+筆者（[CHEN98](https://qiita.com/CHEN98)）が Qiita で公開している LLM の解説記事 7 本を入力とし、エージェントに「この 7 本の文書をサイトにしてください。」と指示して、2 つのモデルで 1 回ずつ実行しました。生成されたページは次のとおりです。
 
 | モデル | ページ |
 |---|---|
-| `claude-sonnet-5-5` | [開く](https://chenyihang98-pixel.github.io/agent-skills/doc2site/claude/) |
-| `gpt-6.2-sol` | [開く](https://chenyihang98-pixel.github.io/agent-skills/doc2site/gpt/) |
+| `claude-sonnet-5-5` | [開く](https://chenyihang98-pixel.github.io/agent-skills/doc2site/ja/claude/) |
+| `gpt-6.2-sol` | [開く](https://chenyihang98-pixel.github.io/agent-skills/doc2site/ja/gpt/) |
 
-2 つのページの本文は同一です。サイト名とキーワードは、それぞれのモデルが決めたものです。記事は中国語で書かれています。
+2 つのページの本文は同一です。サイト名、目次の短い見出し、キーワードは、それぞれのモデルが決めたものです。
+
+元の記事は Qiita で公開しています。7 本の一覧は[こちら](https://qiita.com/CHEN98/stocks/4f9c47a632be1413f378)です。
+
+- [LLM とは何か？その歴史、仕組み及び学習プロセスを基礎から解説](https://qiita.com/CHEN98/items/9c534d12b8ecd595a1d2)
+- [LLM のトークンとは？仕組みから API 料金・コスト削減までわかりやすく解説](https://qiita.com/CHEN98/items/a9a76a4d8116a94ebe01)
+- [LLM のコンテキストとは何か？コンテキストウィンドウと管理方法をわかりやすく解説](https://qiita.com/CHEN98/items/0051981a5b6df920b567)
+- [RAG とは何か：LLM に資料を調べさせてから答えさせる仕組み](https://qiita.com/CHEN98/items/0b2d40fc46bd567a5582)
+- [プロンプトの基本構造とプロンプトエンジニアリングの変遷](https://qiita.com/CHEN98/items/6a1dbe39d5b95e5b9965)
+- [MCP とは何か](https://qiita.com/CHEN98/items/578b188526aa853b73e4)
+- [AI エージェントとは？仕組みから Agent Skills までわかりやすく解説](https://qiita.com/CHEN98/items/c8bb47f0b0aabcffdb92)
 
 ## しくみ
 

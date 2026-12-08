@@ -1,0 +1,1810 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM・AI エージェント入門</title>
+<script>
+try { var t = JSON.parse(localStorage.getItem("docsite.theme")); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}
+try { var w = +JSON.parse(localStorage.getItem("docsite.railw")); if (w >= 12 && w <= 30) document.documentElement.style.setProperty("--rail-w", w + "rem"); } catch (e) {}
+try { var z = [0.875, 1, 1.125, 1.25, 1.5][JSON.parse(localStorage.getItem("docsite.size"))]; if (z) document.documentElement.style.setProperty("--zoom", z); } catch (e) {}
+</script>
+<style>
+/* 版面：左边一栏是目录，每份文档一项，当前文档下面列出它的各级小标题；右边一栏读正文，一次显示一份文档。 */
+:root {
+  --bg: #F2F4F7;
+  --surface: #FFFFFF;
+  --surface-2: #E8ECF1;
+  --ink: #17202B;
+  --ink-2: #485666;
+  --ink-3: #788695;
+  --line: #D4DBE3;
+  --accent: #2C4A93;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #E1E8F7;
+  --jump: #1558D6;
+  --code-bg: #EBEFF3;
+  --paper: #FFFFFF;
+  --font-zh: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Hiragino Sans GB", system-ui, sans-serif;
+  --font-ja: "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, system-ui, sans-serif;
+  --font-en: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Microsoft YaHei UI", monospace;
+  --rail-w: 17.5rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #10151B; --surface: #171E27; --surface-2: #202A35; --ink: #E3E9EF; --ink-2: #A8B5C2; --ink-3: #7B8997;
+    --line: #2B3745; --accent: #8FAEF2; --accent-ink: #0E1726; --accent-soft: #1C2A47; --jump: #8AB4F8; --code-bg: #0C1117;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #10151B; --surface: #171E27; --surface-2: #202A35; --ink: #E3E9EF; --ink-2: #A8B5C2; --ink-3: #7B8997;
+  --line: #2B3745; --accent: #8FAEF2; --accent-ink: #0E1726; --accent-soft: #1C2A47; --jump: #8AB4F8; --code-bg: #0C1117;
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-zh); font-size: 1rem; line-height: 1.8; -webkit-text-size-adjust: 100%; }
+/* 字体跟语言走：<html lang> 定整页的，某份文档语言不同时在它的 <article> 上另写 lang */
+:root:not([lang^="zh"]):not([lang^="ja"]) body { font-family: var(--font-en); }
+:root[lang^="ja"] body, article[lang^="ja"] { font-family: var(--font-ja); }
+article[lang^="zh"] { font-family: var(--font-zh); }
+article[lang^="en"] { font-family: var(--font-en); }
+a { color: var(--accent); text-underline-offset: 0.18em; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.app { height: 100%; display: grid; grid-template-columns: min(var(--rail-w), 50vw) minmax(0, 1fr); }
+
+/* ---------- 目录 ---------- */
+.rail { position: relative; min-height: 0; overflow: hidden; background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+.rail-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 1.1rem 1.1rem 0.9rem; border-bottom: 1px solid var(--line); }
+.brand { min-width: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.45; color: var(--ink); text-decoration: none; letter-spacing: 0.01em; }
+.fold { display: inline-flex; align-items: center; gap: 0.15rem; flex: none; padding: 0.12rem 0.55rem 0.12rem 0.3rem; border: 1px solid var(--line); border-radius: 7px; background: none; cursor: pointer; font-size: 0.8rem; line-height: 1.6; color: var(--ink-2); }
+.fold:hover, .menu:hover { background: var(--surface-2); color: var(--ink); }
+.fold svg, .menu svg { width: 1em; height: 1em; flex: none; }
+.rail nav { flex: 1; min-height: 0; overflow-y: auto; padding: 0.5rem 0.5rem 1rem; }
+/* 目录上面的「搜索」是一个按钮，点了打开搜索页 */
+.find { display: flex; align-items: center; gap: 0.45rem; margin: 0.6rem 0.6rem 0; padding: 0.36rem 0.7rem; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); cursor: pointer; font-size: 0.9rem; color: var(--ink-3); text-align: left; }
+.find:hover { border-color: var(--ink-3); color: var(--ink-2); }
+.find[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.find svg { width: 1em; height: 1em; flex: none; }
+/* 目录右边这条边可以拖，用来改目录的宽度 */
+.grip { position: absolute; top: 0; right: 0; bottom: 0; z-index: 2; width: 7px; cursor: col-resize; touch-action: none; }
+.grip:hover, .grip:focus-visible, [data-drag] .grip { background: color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 0; }
+[data-drag], [data-drag] * { cursor: col-resize !important; user-select: none; }
+/* 一级栏目一行两部分：左边是标题（点了打开这份文档），右边是小箭头（只管展开和收起，可以同时展开多份） */
+.row { display: flex; align-items: stretch; border-radius: 7px; }
+.row:hover { background: var(--surface-2); }
+.row.on { background: var(--accent-soft); }
+.art { flex: 1; min-width: 0; padding: 0.42rem 0.3rem 0.42rem 0.7rem; border-radius: 7px; color: var(--ink); text-decoration: none; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.row.on .art, .row.on .twist { color: var(--accent); }
+.twist { flex: none; display: grid; place-items: center; width: 2rem; border: 0; border-radius: 7px; background: none; cursor: pointer; color: var(--ink-3); }
+.twist:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
+.twist svg { width: 0.8rem; height: 0.8rem; }
+.twist[aria-expanded="true"] svg { transform: rotate(90deg); }
+/* 文档下面的小标题是一棵树。每往下一层：缩进一格，左边多一条竖线，字小一号；
+   一级是粗体，二级是深色字，三级往下是灰字。有下级的栏目右边有小箭头。 */
+.toc, .sub { list-style: none; margin: 0; padding: 0 0 0 0.3rem; border-left: 1px solid var(--line); }
+.toc { margin: 0.2rem 0 0.7rem 0.95rem; }
+.sub { margin: 0.1rem 0 0.3rem 0.7rem; }
+.item { display: flex; align-items: stretch; border-radius: 6px; }
+.item:hover { background: var(--surface-2); }
+.item > a { flex: 1; min-width: 0; padding: 0.2rem 0.3rem 0.2rem 0.5rem; border-radius: 6px; color: var(--ink-2); text-decoration: none; line-height: 1.5; overflow-wrap: anywhere; }
+.item > .twist { width: 1.7rem; border-radius: 6px; }
+.item > .twist svg { width: 0.68rem; height: 0.68rem; }
+.l2 > .item > a { font-size: 0.92rem; color: var(--ink); }
+.l2 + .l2 { margin-top: 0.1rem; }
+.l3 > .item > a { font-size: 0.86rem; }
+.l4 > .item > a { font-size: 0.82rem; }
+.l5 > .item > a, .l6 > .item > a { font-size: 0.79rem; }
+.item.here { background: color-mix(in srgb, var(--accent-soft) 65%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
+.item.here > a, .item.here > .twist { color: var(--accent); }
+.item.here > a { font-weight: 600; }
+
+/* ---------- 正文一栏 ---------- */
+.main { grid-row: 1; grid-column: -2 / -1; min-width: 0; min-height: 0; overflow-y: auto; }
+.bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.55rem clamp(1rem, 4vw, 2.5rem); background: var(--bg); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+.bar .where { flex: 1; min-width: 0; font-size: 0.86rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu { display: none; flex: none; align-items: center; gap: 0.3rem; padding: 0.3rem 0.7rem 0.3rem 0.55rem; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); cursor: pointer; font-size: 0.86rem; color: var(--ink-2); }
+.seg { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 2px; }
+.seg button { border: 0; background: none; padding: 0.22rem 0.8rem; border-radius: 6px; cursor: pointer; font-size: 0.86rem; color: var(--ink-2); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.seg button:disabled { opacity: 0.38; cursor: default; }
+
+/* 字号按钮只改这一栏：--zoom 是倍数，里面的字号和间距都按 em 写，跟着一起变 */
+.page { max-width: 46rem; margin: 0 auto; padding: 1.8rem clamp(1rem, 4vw, 2.5rem) 5rem; font-size: calc(1rem * var(--zoom, 1)); }
+
+/* ---------- 正文里各种内容的样式 ---------- */
+article h1 { margin: 0 0 0.69em; padding-bottom: 0.69em; border-bottom: 1px solid var(--line); font-size: 1.6em; line-height: 1.4; text-wrap: balance; }
+article h2 { margin: 1.97em 0 0; padding-top: 1.14em; border-top: 1px solid var(--line); font-size: 1.32em; line-height: 1.45; text-wrap: balance; }
+article h3 { margin: 1.7em 0 0; font-size: 1.12em; line-height: 1.5; }
+article h4, article h5, article h6 { margin: 1.5em 0 0; line-height: 1.5; }
+article h4 { font-size: 1em; }
+article h5 { font-size: 0.94em; color: var(--ink-2); }
+article h6 { font-size: 0.88em; color: var(--ink-2); }
+article h1 + h2 { margin-top: 0; padding-top: 0; border-top: 0; }
+article h2, article h3, article h4, article h5, article h6 { scroll-margin-top: 4.2rem; }
+article p, article ul, article ol, article blockquote, article pre, article figure, article .scroll, article > img { margin: 0.95em 0 0; }
+article ul, article ol { padding-left: 1.4em; }
+article li + li { margin-top: 0.3em; }
+article li > ul, article li > ol { margin-top: 0.3em; }
+article blockquote { border-left: 3px solid var(--line); padding-left: 0.9em; color: var(--ink-2); }
+article blockquote > :first-child { margin-top: 0; }
+article code { font-family: var(--font-mono); font-size: 0.88em; background: var(--code-bg); padding: 0.08em 0.35em; border-radius: 4px; }
+article pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 0.8em 1em; overflow-x: auto; line-height: 1.65; }
+article pre code { background: none; padding: 0; font-size: 0.86em; }
+.scroll { overflow-x: auto; }
+article table { border-collapse: collapse; font-size: 0.92em; line-height: 1.6; min-width: 100%; }
+article th, article td { border: 1px solid var(--line); padding: 0.45em 0.7em; text-align: left; vertical-align: top; }
+article th { background: var(--surface-2); font-weight: 650; white-space: nowrap; }
+article td { background: var(--surface); }
+article img, article figure svg { display: block; max-width: 100%; height: auto; margin-inline: auto; }
+article img { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+article figure { padding: 1em; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+article figure img { border: 0; border-radius: 0; }
+article figcaption { margin-top: 0.8em; font-size: 0.86em; line-height: 1.6; color: var(--ink-3); text-align: center; }
+/* 公式：脚本转好的放在 .tex 里，点一下在旁边显示原来的代码；转不了的原样放在 .tex-raw 里 */
+.tex { cursor: pointer; border-radius: 4px; }
+.tex:hover { background: color-mix(in srgb, var(--accent-soft) 70%, transparent); }
+.tex-block { display: block; margin: 0.95em 0 0; padding: 0.35em 0; overflow-x: auto; text-align: center; }
+.tex math { font-size: 1.08em; }
+.tex-src { display: inline-block; margin: 0 0.3em; font-family: var(--font-mono); font-size: 0.82em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 4px; padding: 0.05em 0.4em; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; user-select: all; }
+.tex-block + .tex-src { display: block; margin: 0.3em 0 0; text-align: left; }
+article hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0 0; }
+
+/* 正文里的跳转：蓝色的字，点了跳到讲它的那一节，目标闪一下，右下角出现「返回」 */
+article a[href^="#"] { color: var(--jump); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; text-decoration-color: color-mix(in srgb, var(--jump) 40%, transparent); }
+article a[href^="#"]:hover { text-decoration-color: var(--jump); }
+.jump-hit, tr.jump-hit > * { animation: jump-hit 1.8s ease-out 1; }
+@keyframes jump-hit { 0%, 35% { background-color: color-mix(in srgb, var(--jump) 22%, transparent); } 100% { background-color: transparent; } }
+.back { position: fixed; right: 16px; bottom: 16px; z-index: 15; max-width: min(72vw, 22rem); padding: 0.65rem 1rem; border: 1px solid var(--line); border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 0.9rem; font-weight: 600; line-height: 1.2; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.back:hover { opacity: 0.9; }
+
+/* ---------- 搜索页 ----------
+   和正文在同一格里，盖住正文那一栏，目录还在。没输入时，网站的名字和搜索框在中间偏上；有输入后，框移到顶上，下面列结果。 */
+.seek { position: relative; grid-row: 1; grid-column: -2 / -1; z-index: 16; min-width: 0; min-height: 0; overflow-y: auto; background: var(--bg); }
+.seek-in { max-width: 42rem; margin: 0 auto; padding: 24vh 1.2rem 4rem; }
+.seek.has .seek-in { padding-top: 4.2rem; }
+.seek-name { margin: 0 0 1.4rem; font-size: 1.7rem; font-weight: 700; line-height: 1.4; text-align: center; text-wrap: balance; }
+.seek.has .seek-name { display: none; }
+.seek input { display: block; width: 100%; font: inherit; font-size: 1.05rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 0.72rem 1.3rem; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06); }
+.seek input:focus-visible { border-radius: 999px; outline-offset: 0; }
+.seek input::placeholder { color: var(--ink-3); }
+.seek-x { position: absolute; top: 0.8rem; right: 1.1rem; z-index: 1; padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); cursor: pointer; font-size: 0.86rem; color: var(--ink-2); }
+.seek-x:hover { background: var(--surface-2); color: var(--ink); }
+/* 搜索页盖住了顶栏，所以它自己的左上角也有一个「目录」按钮：和顶栏那个同时出现、同时消失，作用一样 */
+.seek-menu { position: absolute; top: 0.8rem; left: 1.1rem; z-index: 1; }
+.found { margin-top: 1.1rem; }
+.found .sum { margin: 0 0 0.4rem; padding: 0 0.7rem; font-size: 0.84rem; color: var(--ink-2); }
+.hit { display: block; width: 100%; padding: 0.7rem; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; line-height: 1.6; }
+.hit:hover { background: var(--surface); }
+.hit b { display: block; font-size: 0.82rem; font-weight: 400; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hit span { display: block; margin-top: 0.1rem; font-size: 0.95rem; color: var(--ink); overflow-wrap: anywhere; }
+.hit mark { background: color-mix(in srgb, var(--jump) 24%, transparent); color: inherit; border-radius: 2px; }
+
+.next { display: flex; justify-content: space-between; gap: 1em; margin-top: 3.2em; padding-top: 1.3em; border-top: 1px solid var(--line); font-size: 0.92em; }
+.next a { text-decoration: none; }
+.next a:hover { text-decoration: underline; }
+
+/* 宽屏：目录收起后正文占满，上方出现「目录」按钮用来展开。窄屏：目录是从左边滑出的一层。 */
+@media (min-width: 55.0625em) {
+  [data-rail="off"] .app { grid-template-columns: minmax(0, 1fr); }
+  [data-rail="off"] .rail { display: none; }
+  [data-rail="off"] .menu { display: inline-flex; }
+}
+@media (max-width: 55em) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .rail { position: fixed; inset: 0 auto 0 0; width: min(20rem, 86vw); z-index: 20; transform: translateX(-102%); visibility: hidden; transition: transform 0.18s, visibility 0s 0.18s; box-shadow: 0 0 2.5rem rgba(0, 0, 0, 0.25); }
+  .rail.show { transform: none; visibility: visible; transition: transform 0.18s; }
+  .menu { display: inline-flex; }
+  /* 窄屏的顶栏分两行：上面一行是按钮，下面一行是当前文档的名字。顶栏变高了，跳到小标题时多留一点 */
+  .bar { gap: 0.4rem 0.35rem; padding-inline: 0.75rem; }
+  .menu { padding: 0.3rem 0.5rem; }
+  .bar .where { order: 5; flex-basis: 100%; }
+  .bar .seg { margin-left: auto; }
+  .grip, #find2 span, :root:not([lang^="zh"]):not([lang^="ja"]) #menu span { display: none; }
+  .bar .seg + .seg { margin-left: 0; }
+  .seg button { padding: 0.22rem 0.42rem; }
+  article h2, article h3, article h4, article h5, article h6 { scroll-margin-top: 6.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail { transition: none; }
+  .jump-hit, tr.jump-hit > * { animation: none; }
+}
+@media print {
+  .rail, .bar, .back, .next, .seek { display: none !important; }
+  .app { display: block; height: auto; }
+  .main { overflow: visible; }
+  article[hidden] { display: block !important; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail" id="rail" aria-label="目录" data-t-label="toc">
+    <div class="rail-head">
+      <a class="brand" id="brand" href="#">LLM・AI エージェント入門</a>
+      <button class="fold" id="fold" type="button" aria-controls="rail"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.8 3.6 5.4 8l4.4 4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="fold">收起</span></button>
+    </div>
+    <button class="find" id="find" type="button" aria-expanded="false" aria-controls="seek"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.2 10.2 3.3 3.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-t="search">搜索</span></button>
+    <nav id="nav"></nav>
+    <div class="grip" id="grip" role="separator" aria-orientation="vertical" tabindex="0" aria-label="调整目录的宽度" data-t-label="resize"></div>
+  </aside>
+  <main class="main" id="main">
+    <div class="bar">
+      <button class="menu" id="menu" type="button" aria-controls="rail" aria-expanded="true" aria-label="目录" data-t-label="toc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M3 8h10M3 11.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-t="toc">目录</span></button>
+      <button class="menu" id="find2" type="button" aria-label="搜索" data-t-label="search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.2 10.2 3.3 3.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-t="search">搜索</span></button>
+      <div class="where" id="where"></div>
+      <div class="seg" id="size" role="group" aria-label="字号" data-t-label="size">
+        <button type="button" data-size="-1" aria-label="缩小" data-t-label="smaller">A−</button>
+        <button type="button" data-size="0" data-t="reset">默认</button>
+        <button type="button" data-size="1" aria-label="放大" data-t-label="larger">A＋</button>
+      </div>
+      <div class="seg" id="theme" role="group" aria-label="白天或夜间" data-t-label="theme">
+        <button type="button" data-theme-set="light" aria-pressed="false" data-t="light">白天</button>
+        <button type="button" data-theme-set="dark" aria-pressed="false" data-t="dark">夜间</button>
+      </div>
+    </div>
+    <div class="page" id="page">
+<article id="d1">
+<h1 data-nav="LLM とは何か">LLM とは何か？その歴史、仕組み及び学習プロセスを基礎から解説</h1>
+<h2 id="d1-1">はじめに</h2>
+<p>2022 年 11 月に <a href="https://openai.com/index/chatgpt/">ChatGPT</a> が公開されて以来、生成 AI は急速に普及し、文章の作成や翻訳、プログラミングなど、さまざまな場面で使われるようになりました。こうした文章生成サービスの基盤となっているのが、LLM（Large Language Model：大規模言語モデル）です。</p>
+<p>LLM を使ったアプリケーションを開発する上では、モデルが入力をどのように処理し、回答を生成するのかを知っておくと、その特性や限界を理解しやすくなります。</p>
+<p>この記事では、GPT に代表される <a href="#d1-9">Transformer</a> ベースの自己回帰型言語モデルを中心に、言語モデルの発展、文章を生成する仕組み、モデルの学習過程について順に解説します。数式や実装の詳細には深入りせず、<a href="#d4">RAG</a> や <a href="#d7-1">AI エージェント</a>などの周辺技術も含めて LLM の全体像を整理します。</p>
+<h2 id="d1-2">1. LLM とは何か</h2>
+<h3 id="d1-3">1.1 言語モデルとは</h3>
+<p>言語モデル（Language Model）とは、単語やトークンの並びの確率をモデル化する仕組みです。トークンとは、モデルが文章を処理する際の基本単位です。</p>
+<p>例えば、「今日は雨が降っているので、傘を」という文章があったとします。この後には「持っていく」や「差す」といった言葉が自然に続きます。一方、「食べる」が続く可能性は低いでしょう。GPT のような言語モデルは、それまでの文脈をもとに、次に続くトークンの確率を計算します。</p>
+<p>LLM は、大量のデータで学習した大規模なニューラルネットワークを用いる言語モデルです。文章の生成だけでなく、質問への回答、翻訳、要約、コードの生成など、さまざまなタスクに利用できます。</p>
+<h3 id="d1-4">1.2 なぜ「Large」と呼ばれるのか</h3>
+<p>「Large」は主にモデルの規模を指します。モデルの大規模化に伴い、学習データ量や計算資源も重要になります。</p>
+<ul>
+<li><strong>パラメータ数</strong>：パラメータとは、学習によって調整されるモデル内部の数値です。LLM には、数十億、数千億、あるいはそれ以上のパラメータを持つモデルもあります。</li>
+<li><strong>学習データ量</strong>：Web 上の文章や書籍、ソースコードなど、大量かつ多様なデータを学習に使用します。</li>
+<li><strong>計算資源</strong>：大規模なモデルの学習には、多数の GPU など、大きな計算資源が必要になります。</li>
+</ul>
+<p>なお、パラメータが何個以上であれば LLM と呼べるのかについて、統一された基準はありません。また、モデルの規模が大きければ必ず性能が高くなるわけではなく、学習データの質やモデルの設計、学習方法なども性能に影響します。</p>
+<h2 id="d1-5">2. 言語モデルの進化</h2>
+<p>現在の LLM は、2017 年に登場した <a href="#d1-9">Transformer</a> を基盤とするものが主流ですが、言語モデルの研究自体はそれ以前から行われてきました。</p>
+<h3 id="d1-6">2.1 統計的言語モデル</h3>
+<p>従来の統計的言語モデルでは、文章中に特定の単語の組み合わせがどの程度出現するかを集計し、その頻度から次の単語の確率を求めていました。代表的な手法が N-gram モデルです。</p>
+<p>例えば、直前の 2 単語をもとに次の単語の確率を求めるモデルを 3-gram（Trigram）モデルと呼びます。しかし、参照する単語の数を増やすと、学習データに十分な回数出現しない組み合わせも増えてしまいます。また、限られた範囲の単語しか参照しないため、文章全体の文脈を捉えることも困難でした。</p>
+<h3 id="d1-7">2.2 ニューラルネットワークの導入：RNN と LSTM</h3>
+<p>2000 年代に入ると、ニューラルネットワークを用いた言語モデルの研究が進みました。単語を数値ベクトルとして表現することで、似た意味を持つ単語の間で学習した情報を共有できるようになりました。</p>
+<p>文章のような系列データの処理には、RNN（Recurrent Neural Network：再帰型ニューラルネットワーク）も利用されるようになりました。RNN は単語を順番に処理し、それまでの情報を内部状態として次の処理に引き継ぎます。</p>
+<p>ただし、文章が長くなると、離れた位置にある単語同士の関係を学習することが難しくなります。この問題を緩和するために、1997 年に提案された LSTM（Long Short-Term <a href="#d3-17">Memory</a>）では、情報を保持・更新する仕組みが取り入れられています。</p>
+<p><img src="https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/4533726/3e5c5142-e683-4220-b7e6-18c3aba17073.jpeg" alt="RNN と LSTM の構造。上が RNN、下が LSTM で、どちらも前のステップの状態を次のステップに渡す。LSTM は内部に複数のゲートを持つ。"></p>
+<p>出典：Christopher Olah「<a href="https://colah.github.io/posts/2015-08-Understanding-LSTMs/">Understanding LSTM Networks</a>」</p>
+<p>RNN や LSTM には、前の処理結果に依存するため、系列方向の計算を並列化しにくいという課題も残っていました。</p>
+<h3 id="d1-8">2.3 Attention の登場</h3>
+<p>2014 年には、ニューラル機械翻訳に Attention（注意機構）を取り入れた<a href="https://arxiv.org/abs/1409.0473">研究</a>が公開されました。</p>
+<p>当時の <a href="#d1-7">RNN</a> を使った翻訳モデルでは、入力文の情報を一つの固定長ベクトルにまとめる手法が一般的でした。しかし、長い文章では必要な情報を十分に保持することが難しくなります。</p>
+<p>Attention を利用することで、翻訳文の各単語を生成する際に、原文の各部分に異なる重みを付けて参照できるようになりました。この時点ではまだ RNN を用いていましたが、Attention は後に <a href="#d1-9">Transformer</a> の中心となる仕組みです。</p>
+<h3 id="d1-9">2.4 Transformer の登場（2017 年）</h3>
+<p>2017 年、論文「<a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a>」で Transformer というニューラルネットワークのアーキテクチャが提案されました。</p>
+<p><img src="https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/4533726/6f8fea85-4814-4d0e-9ba0-b15b8457da1d.jpeg" alt="Transformer のアーキテクチャ。左が Encoder、右が Decoder で、Multi-Head Attention、Add &amp; Norm、Feed Forward を重ね、最後に Linear と Softmax で出力の確率を求める。"></p>
+<p>出典：Vaswani et al.「<a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a>」（2017）の構成図をもとにした図</p>
+<p>Transformer は <a href="#d1-7">RNN</a> のような再帰構造を使わず、<a href="#d1-15">Self-Attention</a>（自己注意機構）によって、同じ系列内の各トークンの関係を捉えます。</p>
+<p>離れた位置にあるトークン間でも直接情報をやり取りでき、学習時には系列内の複数の位置を並列に処理できます。こうした特徴から、Transformer は大規模な学習に適したアーキテクチャとして広く採用されるようになりました。</p>
+<h3 id="d1-10">2.5 GPT シリーズの発展と ChatGPT の登場</h3>
+<p><a href="#d1-9">Transformer</a> の登場以降、大量のテキストで<a href="#d1-21">事前学習</a>を行い、そのモデルをさまざまな言語処理タスクに活用する研究が進みました。代表的なモデルの一つが、OpenAI の GPT（Generative Pre-trained Transformer）です。</p>
+<table>
+<thead><tr><th>年</th><th>モデル・<br>サービス</th><th>主な特徴</th></tr></thead>
+<tbody>
+<tr><td>2018 年</td><td><a href="https://openai.com/index/language-unsupervised/">GPT-1</a></td><td>事前学習したモデルを個別のタスクに<br>適応させる手法を示した。</td></tr>
+<tr><td>2019 年</td><td><a href="https://openai.com/index/better-language-models/">GPT-2</a></td><td>モデルを大規模化し、タスクごとの<br>追加学習なしでも複数の言語処理タスクに<br>対応できる可能性を示した。</td></tr>
+<tr><td>2020 年</td><td><a href="https://arxiv.org/abs/2005.14165">GPT-3</a></td><td>1,750 億のパラメータを持ち、<br>少数の例を入力するだけで、<br>パラメータを更新せずにさまざまなタスクに<br>対応できることを示した。</td></tr>
+<tr><td>2022 年</td><td><a href="https://arxiv.org/abs/2203.02155">InstructGPT</a></td><td>人間が書いた回答例と、<br>出力への順位付けを用いた学習によって、<br>指示に従う能力を改善した。</td></tr>
+<tr><td>2022 年<br>11 月</td><td>ChatGPT</td><td>対話形式で言語モデルを利用できる<br>サービスとして公開された。</td></tr>
+</tbody>
+</table>
+<p>GPT シリーズでは、モデルの大規模化に加え、人間の指示に沿った回答を生成するための学習方法も発展してきました。</p>
+<h2 id="d1-11">3. LLM の仕組み</h2>
+<p>GPT のような <a href="#d1-9">Transformer</a> ベースの自己回帰型 LLM に「The capital of Japan is（日本の首都は）」という文章を入力した場合を例に、生成までの流れを整理します。</p>
+<ol>
+<li><a href="#d1-12">Tokenization</a>：文章をトークンに分割する</li>
+<li>Embedding：トークンを数値ベクトルに変換する</li>
+<li>Transformer：文脈に応じて各トークンの情報を更新する</li>
+<li><a href="#d1-18">Next Token Prediction</a>：次に続くトークンを予測する</li>
+<li>選択したトークンを文章に追加し、生成を繰り返す</li>
+</ol>
+<h3 id="d1-12">3.1 Tokenization（トークン化）</h3>
+<p>まず、Tokenizer（<a href="#d2-2">トークナイザー</a>）が入力された文章をトークンに分割します。</p>
+<p>例えば、「The capital of Japan is」は、簡略化すると次のように分割できます。</p>
+<pre><code>The | capital | of | Japan | is</code></pre>
+<p>トークンは必ずしも単語と一致するわけではありません。単語の一部や記号、空白を含む文字列などが一つのトークンになることもあります。実際の分割方法は Tokenizer によって異なります。</p>
+<p>分割された各トークンは、語彙（Vocabulary）で対応付けられた ID に変換されます。モデルが受け取るのは、元の文字列ではなく、このトークン ID の列です。</p>
+<h3 id="d1-13">3.2 Embedding（埋め込み）</h3>
+<p>トークン ID は各トークンを識別するための番号にすぎません。ID の大小や差そのものは、意味の近さを表すものではありません。</p>
+<p>そこで、Embedding と呼ばれる仕組みを使い、各トークン ID を複数の数値からなるベクトルに変換します。</p>
+<p>例えば、「Japan」と「France」がそれぞれ一つのトークンに対応すると仮定します。どちらも国名であり、学習された Embedding では、こうした意味や用法の共通性がベクトルに反映されることがあります。</p>
+<p>また、文章では単語の順序も重要です。「犬が人を追いかける」と「人が犬を追いかける」では、使われている単語が同じでも意味が異なります。<a href="#d1-9">Transformer</a> では、位置埋め込みや <a href="https://arxiv.org/abs/2104.09864">RoPE</a>（Rotary Position Embedding）などの仕組みを使い、トークンの位置に関する情報も計算に取り入れます。</p>
+<h3 id="d1-14">3.3 Transformer と Self-Attention</h3>
+<p>Embedding で得られた各トークンのベクトルは、複数の <a href="#d1-17">Transformer ブロック</a>を通して処理されます。<a href="#d1-9">Transformer</a> の中心となる仕組みの一つが、<a href="#d1-15">Self-Attention</a>（自己注意機構）です。</p>
+<h4 id="d1-15">Self-Attention の役割</h4>
+<p>単語の意味や役割は、文脈によって変わります。例えば、英語の「bank」という単語を含む次の二つの文章を考えてみます。</p>
+<ul>
+<li>I deposited money at the bank.（銀行にお金を預けた。）</li>
+<li>I sat by the river bank.（川岸に座った。）</li>
+</ul>
+<p>同じ「bank」という単語でも、前者では「銀行」、後者では「川岸」を意味します。</p>
+<p><img src="https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/4533726/5979d7c6-d856-4a01-82f8-cd50f74ace36.jpeg" alt="Self-Attention のイメージ。the bank of the river では bank が river の情報を、money in the bank では bank が money の情報を取り込む。"></p>
+<p>出典：Cohere「<a href="https://cohere.com/llmu/what-is-attention-in-language-models">What Is Attention in Language Models?</a>」</p>
+<p>Self-Attention では、あるトークンの情報を更新する際に、参照できる各トークンに対する重みを計算し、その重みに応じて情報を取り込みます。例えば、前者の「bank」を処理する際は「deposited」や「money」、後者では「river」などが意味を区別する手がかりになります。</p>
+<p>この計算には、各トークンのベクトルから作られる Query（Q）、Key（K）、Value（V）という三つのベクトルが使われます。Query は参照したい情報、Key は参照先との関連性を計算するための情報、Value は実際に集約する情報に相当します。Query と各 Key の類似度をもとに重みを求め、対応する Value を重み付きで足し合わせます。</p>
+<p>Multi-Head <a href="#d1-8">Attention</a> では、それぞれ別のパラメータを持つ複数の Attention ヘッドでこうした計算を行い、その結果を組み合わせます。</p>
+<h4 id="d1-16">GPT における Self-Attention</h4>
+<p>元の <a href="#d1-9">Transformer</a> は Encoder と Decoder から構成されていましたが、GPT は Encoder を持たない Decoder-only と呼ばれる構造を採用しています。</p>
+<p>GPT では、Causal <a href="#d1-8">Attention</a>（因果的注意機構）を使用します。各トークンの位置では、自分自身とそれ以前のトークンの情報だけを参照でき、それより後ろにあるトークンの情報は参照できません。</p>
+<p>これにより、学習時にも予測対象となる未来のトークンを見ずに、次のトークンを予測するという条件を保つことができます。</p>
+<h4 id="d1-17">Transformer ブロック</h4>
+<p>Transformer ブロックには、<a href="#d1-15">Self-Attention</a> のほかに FFN（Feed-Forward Network：フィードフォワードネットワーク）も含まれます。</p>
+<p>Self-Attention がトークン間の情報をやり取りするのに対し、FFN は各位置のベクトルを個別に非線形変換し、特徴を変換します。また、残差接続（Residual Connection）や正規化（Normalization）によって、深いネットワークでも学習を安定させます。</p>
+<p>このようなブロックを何層も重ねることで、各トークンの表現に文脈に応じた情報が反映されていきます。</p>
+<h3 id="d1-18">3.4 Next Token Prediction（次のトークンの予測）</h3>
+<p><a href="#d1-9">Transformer</a> で入力を処理した後、最後の位置のベクトルをもとに、語彙に含まれる各トークンのスコア（Logit）を計算します。これらのスコアを Softmax という関数で変換すると、次に続くトークンの確率分布が得られます。</p>
+<p>「The capital of Japan is」に続くトークンについて、例えば以下のような確率分布が得られたとします。</p>
+<table>
+<thead><tr><th>次のトークンの候補</th><th>確率</th></tr></thead>
+<tbody>
+<tr><td>Tokyo</td><td>90%</td></tr>
+<tr><td>Kyoto</td><td>3%</td></tr>
+<tr><td>Osaka</td><td>2%</td></tr>
+<tr><td>その他</td><td>5%</td></tr>
+</tbody>
+</table>
+<p>※ 確率やトークンの表記は仕組みを説明するための例であり、実際のモデルの出力ではありません。</p>
+<p>生成時には、この確率分布をもとに次のトークンを選択します。最も確率の高いトークンを選ぶ方法もあれば、確率に応じてサンプリングする方法もあります。</p>
+<p>Temperature は、Logit を調整してサンプリング時の確率分布を変える設定値です。低い値では確率の高い候補に集中し、高い値ではより多様な候補が選ばれやすくなります。</p>
+<h3 id="d1-19">3.5 トークンの予測を繰り返して文章を生成する</h3>
+<p>仮に「Tokyo」が選択された場合、そのトークンが入力の末尾に追加されます。モデルは追加されたトークンも含めた文脈をもとに、さらに次のトークンを予測します。</p>
+<pre><code>The capital of Japan is
+The capital of Japan is Tokyo
+The capital of Japan is Tokyo.</code></pre>
+<p>このように、生成したトークンを次の予測に利用する方式を自己回帰（Autoregressive）と呼びます。</p>
+<p>終了を示すトークンが生成されるか、生成上限などの終了条件に達するまで、予測と追加を繰り返します。生成されたトークン ID は Tokenizer によって文字列に戻されます。このように、学習済みのモデルを使って出力を得る処理を推論（Inference）と呼びます。</p>
+<h2 id="d1-20">4. LLM はどのように学習するのか</h2>
+<p>LLM の学習は、大きく<a href="#d1-21">事前学習</a>（Pre-training）と事後学習（Post-training）に分けられます。事前学習では大量のデータから言語の規則性や知識を学び、事後学習では、ユーザーの指示に従う能力や回答の品質を高めるためにモデルを調整します。</p>
+<p>GPT-3 を基盤とした InstructGPT の学習を例にすると、全体の流れは以下のようになります。</p>
+<ol>
+<li>事前学習（Pre-training）</li>
+<li>教師ありファインチューニング（<a href="#d1-22">SFT</a>）</li>
+<li>報酬モデルの学習（<a href="#d1-23">Reward Modeling</a>）</li>
+<li>報酬モデルを使った強化学習（<a href="#d1-24">RLHF</a> の最適化段階）</li>
+</ol>
+<h3 id="d1-21">4.1 事前学習（Pre-training）</h3>
+<p>事前学習では、Web 上の文章や書籍、ソースコードなど、大量のデータを使ってモデルを学習させます。GPT のような自己回帰型モデルの場合、学習の基本となるのは次のトークンの予測です。</p>
+<p>例えば、学習データに「The capital of Japan is Tokyo.」という文章が含まれていたとします。トークンの分割を簡略化すると、次のような入力と正解の組み合わせを作ることができます。</p>
+<table>
+<thead><tr><th>入力</th><th>予測すべきトークン</th></tr></thead>
+<tbody>
+<tr><td>The</td><td>capital</td></tr>
+<tr><td>The capital</td><td>of</td></tr>
+<tr><td>The capital of</td><td>Japan</td></tr>
+<tr><td>The capital of Japan</td><td>is</td></tr>
+<tr><td>The capital of Japan is</td><td>Tokyo</td></tr>
+<tr><td>The capital of Japan is Tokyo</td><td>.</td></tr>
+</tbody>
+</table>
+<p>モデルが正解のトークンにどの程度高い確率を割り当てたかを、損失関数（Loss Function）によって数値化します。損失が小さくなるように、誤差逆伝播（Backpropagation）で勾配を計算し、最適化アルゴリズムでモデルのパラメータを更新します。</p>
+<p>正解となるトークンは元の文章に含まれているため、人間が一つずつ正解を付ける必要はありません。このような学習方法を自己教師あり学習（Self-supervised Learning）と呼びます。大量の文章に対して学習を繰り返すことで、モデルは文法や単語の用法、さまざまな分野の知識を獲得していきます。</p>
+<p>事前学習を終えたモデルは、一般にベースモデル（Base Model）と呼ばれます。ベースモデルには文章を生成する能力がありますが、ユーザーの質問に答えることや指示に従うことに特化しているわけではありません。</p>
+<h3 id="d1-22" data-nav="4.2 教師あり（SFT）">4.2 教師ありファインチューニング（Supervised Fine-Tuning：SFT）</h3>
+<p>ChatGPT のようなサービスでは、単に文章の続きを生成するだけでなく、ユーザーの指示に沿った回答を返すことが求められます。</p>
+<p>SFT では、<a href="#d1-21">事前学習</a>済みのモデルを、以下のような指示と望ましい回答の組み合わせを使って追加学習させます。</p>
+<table>
+<thead><tr><th>指示（Instruction）</th><th>回答例（Response）</th></tr></thead>
+<tbody>
+<tr><td>日本の首都を教えてください。</td><td>日本の首都は東京です。</td></tr>
+<tr><td>「Good morning」を<br>日本語に翻訳してください。</td><td>おはようございます。</td></tr>
+<tr><td>Python でリストの要素数を<br>取得する方法を教えてください。</td><td><code>len()</code>関数を使います。</td></tr>
+</tbody>
+</table>
+<p>指示を入力として、回答例に含まれる次のトークンの確率が高くなるようにパラメータを更新します。これにより、質問に直接答えたり、指定された形式で出力したりする振る舞いを学習します。</p>
+<h3 id="d1-23">4.3 報酬モデルの学習（Reward Modeling）</h3>
+<p><a href="#d1-22">SFT</a> では望ましい回答例を使って学習しますが、同じ質問に対して適切な回答が一つとは限りません。また、内容が正しくても、説明が分かりにくかったり、ユーザーの求める詳しさに合っていなかったりすることがあります。</p>
+<p>InstructGPT では、こうした回答の違いを評価するために、報酬モデル（Reward Model）を学習させています。</p>
+<p>例えば、「日本の首都を一言で教えてください」という指示に対して、モデルが次の三つの回答を生成したとします。</p>
+<table>
+<thead><tr><th>回答候補</th><th>人間による評価</th></tr></thead>
+<tbody>
+<tr><td>A：東京です。</td><td>1 位</td></tr>
+<tr><td>B：日本の首都は東京です。<br>東京は日本の政治・経済の<br>中心地でもあります。</td><td>2 位</td></tr>
+<tr><td>C：京都です。</td><td>3 位</td></tr>
+</tbody>
+</table>
+<p>この例では、A は正確かつ簡潔であり、「一言で」という指示にも沿っています。B は内容自体は正しいものの、求められていない情報が含まれています。C は回答が誤っています。</p>
+<p>このように、人間が複数の回答を比較して順位を付け、そのデータを使って報酬モデルを学習させます。</p>
+<p>報酬モデルは、指示と回答を入力として受け取り、その回答が評価者の判断にどの程度沿っているかをスコアとして出力します。これにより、すべての回答を人間が直接評価しなくても、学習中に生成された回答を評価できるようになります。</p>
+<h3 id="d1-24" data-nav="4.4 強化学習（RLHF）">4.4 報酬モデルを使った強化学習（RLHF の最適化段階）</h3>
+<p>RLHF（Reinforcement Learning from Human Feedback）は、人間のフィードバックを利用してモデルの出力を改善する手法です。</p>
+<p>InstructGPT では、学習済みの報酬モデルを利用し、次のような流れで言語モデルをさらに学習させます。</p>
+<ol>
+<li>言語モデルに指示を与え、回答を生成する。</li>
+<li>報酬モデルが回答を評価し、スコアを付ける。</li>
+<li>より高い報酬が得られる回答を生成できるように、強化学習で言語モデルのパラメータを更新する。</li>
+</ol>
+<p>この学習には PPO（Proximal Policy Optimization）という強化学習アルゴリズムが用いられました。報酬を高めつつ、<a href="#d1-22">SFT</a> 後のモデルの出力傾向から大きく離れすぎないように、ペナルティも加えています。</p>
+<p>RLHF によって、ユーザーの意図に沿った回答や分かりやすい説明、安全性に配慮した回答など、人間が望ましいと評価する振る舞いをモデルに学習させることができます。ただし、報酬モデルの評価が常に正しいとは限らず、事実と異なる回答を完全になくせるわけではありません。</p>
+<p>InstructGPT の RLHF には、4.3 で紹介した報酬モデルの学習と、この強化学習の両方が含まれます。すべての LLM が同じ事後学習の工程を経るわけではなく、別途報酬モデルを学習せずに、回答の比較データから言語モデルを直接最適化する <a href="https://arxiv.org/abs/2305.18290">DPO</a>（Direct Preference Optimization）などの手法もあります。</p>
+<p>なお、学習時とは異なり、通常の推論ではモデルのパラメータは更新されません。</p>
+<h2 id="d1-25">5. LLM を活用するための周辺技術</h2>
+<p>LLM は自然な文章を生成できますが、その内容が事実に即しているとは限りません。事実と異なる内容をもっともらしく生成する現象は、ハルシネーション（Hallucination）と呼ばれます。また、LLM 単体では最新の情報や社内資料を取得したり、メールを送信したりすることはできません。</p>
+<p>実際のアプリケーション開発では、こうした制約を補うために、LLM とさまざまな技術を組み合わせます。</p>
+<h3 id="d1-26">5.1 Prompt と Context</h3>
+<p>Prompt（プロンプト）とは、LLM に与える指示や質問などの入力です。同じモデルでも、指示の内容や与える情報によって回答は変わります。</p>
+<p>例えば、単に「この文章を要約してください」と指示する場合と、「以下の文章を 100 文字以内で、専門知識のない読者にも分かるように要約してください」と指示する場合では、出力の長さや表現が異なります。このように、目的に合った出力を得るためにプロンプトを設計することを Prompt Engineering と呼びます。</p>
+<p>Context（コンテキスト）とは、モデルが回答を生成する際に利用する文脈情報のことです。プロンプトもその一部であり、ほかに過去の会話履歴や参考資料、外部ツールから取得した情報なども含まれます。</p>
+<p>モデルが一度に扱える文脈の範囲を Context Window（<a href="#d3-7">コンテキストウィンドウ</a>）と呼びます。その大きさはトークン数で表されるため、上限に合わせて必要な情報を選ぶことも重要です。</p>
+<h3 id="d1-27">5.2 RAG（Retrieval-Augmented Generation）</h3>
+<p>例えば、社内の就業規則に関する質問に回答するチャットボットを開発するとします。一般的な LLM は、その企業独自の就業規則を学習しているとは限りません。</p>
+<p><a href="#d4">RAG</a>（検索拡張生成）では、ユーザーの質問に関連する情報を外部のデータベースや文書から検索し、取得した内容を LLM に渡して回答を生成します。</p>
+<p>「有給休暇の申請は何日前までに行えばよいですか？」という質問なら、次のような処理を行います。</p>
+<ol>
+<li>社内の就業規則から有給休暇の申請に関する記述を検索する。</li>
+<li>検索結果とユーザーの質問を LLM に渡す。</li>
+<li>LLM が就業規則の記述に基づいて回答を生成する。</li>
+</ol>
+<p>モデルのパラメータを更新せずに外部の情報を利用できるため、社内文書や頻繁に更新される情報を扱うアプリケーションに適しています。ただし、検索結果が適切でも、モデルが誤った回答を生成する可能性は残ります。</p>
+<h3 id="d1-28">5.3 Tool Calling と MCP</h3>
+<p>例えば、「明日の午後 2 時に会議を設定して」と指示しても、カレンダーを操作する仕組みがなければ、実際に予定を登録することはできません。</p>
+<p>Tool Calling（ツール呼び出し）は、LLM と外部の機能を連携させるための仕組みです。アプリケーションが利用可能なツールの機能や引数をモデルに伝えると、モデルは呼び出すツールと必要な引数を出力できます。その情報をもとに、通常はアプリケーション側が実際の処理を実行し、結果をモデルに返します。</p>
+<p><a href="https://modelcontextprotocol.io/">MCP</a>（Model Context Protocol）は、AI アプリケーションが外部のツールやデータソースに接続するための共通プロトコルです。接続方法を標準化することで、外部サービスごとに個別の連携処理を実装する負担を減らせます。</p>
+<p>Tool Calling はモデルがツールの利用を要求する仕組みであり、<a href="#d6">MCP</a> はアプリケーションと外部システムを接続するための規格です。MCP を使わずに Tool Calling を実装することもできます。</p>
+<h3 id="d1-29">5.4 AI エージェント</h3>
+<p>LLM を活用した <a href="#d7-1">AI エージェント</a>（AI Agent）は、与えられた目標に向けて必要な処理を判断し、ツールの実行結果に応じて次の行動を決めるシステムです。</p>
+<p>例えば、「来週の会議に参加できる時間帯を調べ、候補日をまとめてください」という依頼に対して、AI エージェントは以下のように動作できます。</p>
+<ol>
+<li>カレンダーから参加者の予定を取得する。</li>
+<li>全員が参加できる時間帯を探す。</li>
+<li>情報が不足していれば、追加の情報を取得する。</li>
+<li>候補となる日時をまとめてユーザーに提示する。</li>
+</ol>
+<p>あらかじめ決められた順序で処理を実行するだけでなく、途中で得られた情報に応じて次に何をするかを判断できる点が特徴です。ただし、実際に利用できるツールや実行できる操作は、アプリケーション側の設計や権限によって制限されます。</p>
+<h2 id="d1-30">6. まとめ</h2>
+<p>GPT のような自己回帰型 LLM は、<a href="#d1-9">Transformer</a> で文脈を処理し、次のトークンの予測を繰り返して文章を生成します。<a href="#d1-21">事前学習</a>で基礎的な能力を獲得し、事後学習で指示への応答などの振る舞いを調整します。</p>
+<p>LLM を使ったアプリケーションを開発する際には、モデル自体の性能だけでなく、どのような情報を与え、どのような外部機能と組み合わせるかも重要です。モデルの仕組みと限界を理解することは、<a href="#d4">RAG</a> や <a href="#d1-28">Tool Calling</a> などを目的に応じて使い分ける上でも役立ちます。</p>
+</article>
+<article id="d2">
+<h1 data-nav="LLM のトークンとは">LLM のトークンとは？仕組みから API 料金・コスト削減までわかりやすく解説</h1>
+<h2 id="d2-1">1. トークンとは何か</h2>
+<p>トークン（Token）とは、LLM がテキストを処理するときに使う単位です。人間が文章を読むときの「単語」や「文字」と、必ずしも一致するわけではありません。単語全体が 1 つのトークンになることもあれば、単語の一部（サブワード）、記号、空白などがトークンとして扱われることもあります。</p>
+<p>例えば、英語の <code>ChatGPT is useful.</code> という文章は、<a href="#d2-2">トークナイザー</a>によって <code>Chat</code>、<code>GPT</code>、<code> is</code>、<code> useful</code>、<code>.</code> のように分割される場合があります。これは説明用の例であり、実際の分割結果はモデルが使うトークナイザーによって異なります。</p>
+<p>LLM は入力された文章をそのまま処理するのではなく、まずトークナイザー（Tokenizer）によってトークンに分割し、それぞれをトークン ID という数値に変換します。その後、モデル内部で Embedding（<a href="#d1-13">埋め込み</a>表現）に変換され、計算に使われます。</p>
+<p><code>テキスト → トークナイザー → トークン → トークンID → Embedding → LLM</code></p>
+<p>トークン ID は、語彙表の中で各トークンに割り当てられた番号です。番号そのものに意味があるわけではなく、モデルがトークンを識別するために使われます。また、モデルが生成したトークン ID を元のテキストに戻す処理をデコード（Decoding）と呼びます。</p>
+<p>LLM が扱う文章量は、文字数だけでなく、トークナイザーが何個のトークンに分割するかにも左右されます。</p>
+<h2 id="d2-2">2. トークナイザーはどう分割するのか</h2>
+<p>この分割を行うトークナイザー（Tokenizer）は、モデルごとに用意された語彙（Vocabulary）や分割ルールに従ってテキストをトークンに変換します。単語や文字ごとに機械的に区切るわけではありません。</p>
+<p>トークンの分割にはいくつかの方式があります。代表的なものとして、次の 3 つが挙げられます。</p>
+<table>
+<thead><tr><th>方式</th><th>基本的な仕組み</th><th>特徴</th></tr></thead>
+<tbody>
+<tr><td>BPE<br>（Byte Pair<br>Encoding）</td><td>文字やバイト列から始め、<br>隣り合う要素のうち、<br>出現頻度の高い組み合わせを<br>順に結合して語彙を作る。</td><td>頻出する文字列や<br>単語の一部を、<br>ひとまとまりの<br>トークンとして扱える。</td></tr>
+<tr><td>WordPiece</td><td>学習データをよりよく<br>表現できるように、<br>単語を構成する部分文字列<br>（サブワード）を選んで<br>語彙を作る。</td><td>未知の単語も、<br>既存のサブワードを<br>組み合わせて表現できる。</td></tr>
+<tr><td>Unigram</td><td>多くのサブワード候補から、<br>文章を表す確率への影響を<br>見ながら候補を絞り込み、<br>語彙を作る。</td><td>1 つの文章に対して<br>複数の分割候補を扱える。</td></tr>
+</tbody>
+</table>
+<p>ここでは、代表的な方式である BPE の結合の流れを、簡単な例で見てみましょう。</p>
+<pre><code>最初の状態： t | o | k | e | n
+1回目の結合： to | k | e | n
+2回目の結合： tok | e | n
+3回目の結合： toke | n
+4回目の結合： token</code></pre>
+<p>実際の BPE では、大量の学習テキストから隣接する要素の出現頻度を調べ、頻度の高い組み合わせを順に結合ルールとして学習します。上の例は仕組みを説明するための簡略化したものであり、特定のモデルが実際に <code>token</code> を 1 つのトークンとして扱うことを示すものではありません。</p>
+<p>BPE には、頻出する単語や文字列を少ないトークン数で表現でき、未知の単語も既存のサブワードを組み合わせて扱えるという利点があります。ただし、すべてのモデルが BPE を採用しているわけではなく、WordPiece や Unigram を使うモデルもあります。</p>
+<p>また、トークンの分割方法は言語によっても異なります。英語では、頻出する単語や語尾などがまとまって 1 つのトークンになる場合があります。一方、日本語では漢字・ひらがな・カタカナの組み合わせや、文字列の出現頻度などによって分割のされ方が変わります。そのため、同じ文字数の文章でも、言語や使用するモデルによってトークン数は異なります。日本語は必ず英語より多くのトークンを使う、というように一概には言えません。</p>
+<p>実際のトークン数を確認したい場合は、利用するモデルに対応したトークナイザーで数える必要があります。</p>
+<h2 id="d2-3">3. コンテキストウィンドウとは</h2>
+<p><a href="#d3-7">コンテキストウィンドウ</a>（Context Window）とは、LLM が一度の処理で扱えるトークン数の上限です。モデルが回答を生成するときに参照できる情報の範囲を指し、「一度に使える作業スペース」のようなものと考えると分かりやすいでしょう。</p>
+<p>ここでいうコンテキストには、今回入力した質問だけでなく、<strong>システムからの指示、これまでの会話履歴、参照資料、ツールの実行結果</strong>なども含まれます。さらに、モデルが生成する回答もコンテキストウィンドウの容量を使います。そのため、入力する情報が多くなるほど、回答の生成に使える余裕は小さくなります。</p>
+<p>基本的な関係は、次のように表せます。</p>
+<p><code>入力トークン（指示・会話履歴・質問・資料など）＋出力トークン（生成する回答）≤ コンテキストウィンドウ</code></p>
+<p>例えば、コンテキストウィンドウが 128,000 トークンのモデルに、100,000 トークン分の情報を入力したとします。この場合、単純計算では残り 28,000 トークン分を回答の生成に使えます。ただし、モデルや API には別途「最大出力トークン数」が設定されている場合があります。仮に最大出力が 16,000 トークンであれば、残り容量が 28,000 トークンあっても、生成できる回答は最大 16,000 トークンまでです。</p>
+<p>ここでは、次の 3 つを区別しておきましょう。</p>
+<table>
+<thead><tr><th>用語</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td>コンテキストウィンドウ</td><td>1 回の処理で入力と出力を合わせて<br>扱えるトークン数の上限</td></tr>
+<tr><td>最大入力トークン数</td><td>1 回のリクエストでモデルに<br>入力できるトークン数の上限</td></tr>
+<tr><td>最大出力トークン数</td><td>モデルが 1 回のリクエストで<br>生成できるトークン数の上限</td></tr>
+</tbody>
+</table>
+<h3 id="d2-4">主要モデルのコンテキストウィンドウ</h3>
+<p>主要な AI 企業が公開しているモデルの<a href="#d3-7">コンテキストウィンドウ</a>を比較します。以下は 2026 年 11 月 23 日時点の情報です。</p>
+<table>
+<thead><tr><th>企業</th><th>主な最新モデル</th><th>コンテキスト<br>ウィンドウ</th></tr></thead>
+<tbody>
+<tr><td><a href="https://developers.openai.com/api/docs/models">OpenAI</a></td><td>GPT-6.2 Astra、<br>GPT-6.2 Sol、<br>GPT-6 Luna</td><td>1,050,000 トークン<br>（約 105 万）</td></tr>
+<tr><td><a href="https://ai.google.dev/gemini-api/docs/models">Google</a></td><td>Gemini 4 Neon、<br>Gemini 4 Hydrogen、<br>Gemini 4 Carbon、<br>Gemini 4 Argon</td><td>1,048,576 トークン<br>（約 105 万）</td></tr>
+<tr><td><a href="https://platform.claude.com/docs/ja/models/overview">Anthropic</a></td><td>Claude Fable 5.2、<br>Claude Opus 5.5、<br>Claude Sonnet 5.5、<br>Claude Haiku 5.5</td><td>1,000,000 トークン<br>（約 100 万）</td></tr>
+</tbody>
+</table>
+<h2 id="d2-5">4. 入力と出力はどう課金されるのか</h2>
+<p>LLM を API 経由で利用する場合、料金は主にモデルが処理したトークン数に応じて決まります。ここで説明するのは API の従量課金であり、ChatGPT などの月額サブスクリプション料金とは異なります。</p>
+<p>多くのモデルでは、トークンは「入力」と「出力」に分けて集計され、それぞれ異なる単価が設定されています。</p>
+<table>
+<thead><tr><th>種類</th><th>内容</th><th>料金の扱い</th></tr></thead>
+<tbody>
+<tr><td>入力トークン<br>（Input Tokens）</td><td>システムからの指示、<br>ユーザーの質問、会話履歴、<br>参照資料など、モデルに渡す情報</td><td>入力トークン<br>単価で計算</td></tr>
+<tr><td>出力トークン<br>（Output Tokens）</td><td>モデルが生成した回答</td><td>出力トークン<br>単価で計算</td></tr>
+</tbody>
+</table>
+<p>出力トークンの単価を入力トークンより高く設定しているモデルも多く、入力と出力の使用量の割合によって料金が変わります。単価はモデルや処理モードごとに異なります。</p>
+<h3 id="d2-6">Reasoning Tokens も料金に含まれる</h3>
+<p>推論能力を備えたモデルでは、ユーザーに見える回答文を生成する前に、問題を整理したり、解決方法を検討したりするためのトークンが内部で使われることがあります。これを Reasoning Tokens（推論トークン）と呼びます。</p>
+<p>Reasoning Tokens は通常の回答文として表示されない場合もありますが、モデルの処理には使われ、<a href="#d3-7">コンテキストウィンドウ</a>も消費します。また、OpenAI API では <a href="https://developers.openai.com/api/docs/guides/reasoning">Reasoning Tokens</a> は Output Tokens の内訳として扱われ、出力トークンの料金が適用されます。つまり、入力・出力とは別に 3 つ目の料金項目として加算するものではありません。</p>
+<p>例えば、API の利用状況が次のように返されたとします。</p>
+<pre><code data-lang="json">{
+  "input_tokens": 10000,
+  "output_tokens": 2000,
+  "output_tokens_details": {
+    "reasoning_tokens": 1200
+  },
+  "total_tokens": 12000
+}</code></pre>
+<p>この場合、出力トークンは合計 2,000 個で、そのうち 1,200 個が推論に使われています。料金を計算するときに、2,000 個に 1,200 個を追加して数えるわけではありません。</p>
+<h3 id="d2-7">実際に料金を計算してみる</h3>
+<p>例えば、GPT-6.2 Sol の <a href="https://developers.openai.com/api/docs/pricing">Standard 料金</a>は、入力が 100 万トークンあたり 2 ドル、出力が 100 万トークンあたり 10 ドルです（2026 年 11 月 23 日時点）。</p>
+<p>このモデルに対して、1 回のリクエストで入力 10,000 トークン、出力 2,000 トークンを使用した場合、料金は次のようになります。</p>
+<table>
+<thead><tr><th>項目</th><th>使用量</th><th>100 万トークンあたりの単価</th><th>料金</th></tr></thead>
+<tbody>
+<tr><td>入力</td><td>10,000 トークン</td><td>$2.00</td><td>$0.02</td></tr>
+<tr><td>出力</td><td>2,000 トークン</td><td>$10.00</td><td>$0.02</td></tr>
+<tr><td>合計</td><td>12,000 トークン</td><td>—</td><td><strong>$0.04</strong></td></tr>
+</tbody>
+</table>
+<p>計算式は次のとおりです。</p>
+<p><code>入力料金 = 10,000 ÷ 1,000,000 × $2 = $0.02</code></p>
+<p><code>出力料金 = 2,000 ÷ 1,000,000 × $10 = $0.02</code></p>
+<p><code>合計料金 = $0.02 + $0.02 = $0.04</code></p>
+<p>この例では、入力と出力の使用量・単価は異なりますが、どちらの料金も 0.02 ドルです。なお、実際の料金はモデルや処理モードに加え、キャッシュやツール利用の有無によっても変わります。</p>
+<h3 id="d2-8">会話が長くなるほど入力料金も増える</h3>
+<p>API でチャット機能を実装する場合、モデルに過去の会話を踏まえて回答させるために、これまでのやり取りを次のリクエストに含めることがあります。その場合、新しい質問だけでなく、過去のユーザー発言やモデルの回答も入力トークンとして数えられます。</p>
+<p>例えば、次のような会話を考えてみましょう。</p>
+<table>
+<thead><tr><th>リクエスト</th><th>入力トークンの内訳<br>（簡略例）</th><th>入力<br>トークン数</th><th>出力<br>トークン数</th></tr></thead>
+<tbody>
+<tr><td>1 回目</td><td>最初の質問</td><td>500</td><td>300</td></tr>
+<tr><td>2 回目</td><td>1 回目までの会話 800<br>＋ 新しい質問 100</td><td>900</td><td>200</td></tr>
+<tr><td>3 回目</td><td>2 回目までの会話 1,100<br>＋ 新しい質問 100</td><td>1,200</td><td>200</td></tr>
+</tbody>
+</table>
+<p>新しい質問は毎回 100 トークン程度ですが、過去の会話も含めて送るため、入力トークン数は 500、900、1,200 と増えています。会話履歴を毎回送る設計では、過去のやり取りも入力料金の対象になります。</p>
+<p>なお、OpenAI の Responses API では、<a href="https://developers.openai.com/api/docs/guides/conversation-state">前の応答 ID を指定して会話を継続する</a>場合でも、過去の入力トークンは入力トークンとして課金されます。会話履歴の引き継ぎ方は実装によって異なりますが、過去の入力トークンが無料になるわけではありません。</p>
+<h2 id="d2-9">5. キャッシュヒットとは</h2>
+<p>こうした重複処理によるコストを抑える方法の一つが、<a href="https://developers.openai.com/api/docs/guides/prompt-caching">Prompt Caching</a>（プロンプトキャッシュ）です。</p>
+<p>Prompt Caching とは、複数のリクエストで共通して使われる入力部分をキャッシュに保存し、次回以降の処理で再利用する仕組みです。共通部分を毎回処理する負担が減り、入力処理にかかる時間と料金を抑えられます。</p>
+<h3 id="d2-10">キャッシュは何を保存しているのか</h3>
+<p>LLM が入力トークンを処理するとき、モデル内部では後続のトークンを計算するための中間状態（Key-Value States、KV States）が生成されます。Prompt Caching では、この中間状態を保存しておき、同じ入力の先頭部分（Prefix）が再び送られたときに再利用します。</p>
+<p>キャッシュに保存されるのは前回の回答文ではなく、入力を処理した際の中間的な計算結果です。キャッシュがヒットした場合も、新しい質問は処理され、回答が生成されます。</p>
+<h3 id="d2-11">どのような場合にキャッシュがヒットするのか</h3>
+<p>キャッシュを再利用するには、いくつかの条件があります。</p>
+<ul>
+<li><strong>入力の先頭部分が一致していること：</strong> キャッシュは主に入力の先頭から連続する部分（Prefix）を対象とします。内容が似ているだけでは不十分で、先頭からの並びが一致している必要があります。</li>
+<li><strong>一定以上のトークン数があること：</strong> 短すぎる入力はキャッシュの対象になりません。例えば、OpenAI の GPT-5.6 以降では、キャッシュ可能な入力の先頭部分に 1,024 トークン以上が必要です。</li>
+<li><strong>キャッシュが有効な期間内であること：</strong> OpenAI の GPT-5.6 以降では、標準の有効期間は 30 分です。Responses API では 12 時間を指定できるモデルもありますが、期間内であってもヒットが保証されるわけではありません。</li>
+</ul>
+<h3 id="d2-12">キャッシュを利用すると料金はどれくらい変わるのか</h3>
+<p>キャッシュがヒットした入力トークンには、通常の入力トークンより低い単価が適用されます。一方、最初にキャッシュへ保存する際には、モデルによって通常の入力とは異なる料金が設定されている場合があります。</p>
+<p>例えば、GPT-6.2 Sol の Standard 料金は、2026 年 11 月 23 日時点で次のとおりです。</p>
+<table>
+<thead><tr><th>入力の種類</th><th>100 万トークンあたりの料金</th></tr></thead>
+<tbody>
+<tr><td>通常の入力</td><td>$2.00</td></tr>
+<tr><td>キャッシュへの書き込み（30 分）</td><td>$2.50</td></tr>
+<tr><td>キャッシュからの読み込み</td><td>$0.10</td></tr>
+</tbody>
+</table>
+<p>この料金で、共通する 10,000 トークンの入力部分を 5 回のリクエストで使う場合を比較します。新しい質問や出力トークンの料金は含めません。</p>
+<p><strong>キャッシュを利用しない場合</strong></p>
+<p>毎回 10,000 トークンを通常の入力として処理するため、</p>
+<p><code>10,000 ÷ 1,000,000 × $2 × 5回 = $0.10</code></p>
+<p><strong>キャッシュを利用する場合</strong></p>
+<p>最初の 1 回はキャッシュへの書き込み、その後の 4 回はキャッシュからの読み込みとして計算します。</p>
+<p><code>書き込み：10,000 ÷ 1,000,000 × $2.50 = $0.025</code></p>
+<p><code>読み込み：10,000 ÷ 1,000,000 × $0.10 × 4回 = $0.004</code></p>
+<p><code>合計：$0.025 + $0.004 = $0.029</code></p>
+<p>この例では、共通する入力部分の料金を $0.10 から $0.029 に抑えられ、約 71% の削減になります。</p>
+<p>効果を得るには、共通する指示や資料を入力の先頭にまとめ、リクエストごとに順序を変えないことが重要です。</p>
+<h2 id="d2-13">6. トークンの使用量と料金を抑えるには</h2>
+<p>Prompt Caching に加えて、入力内容や生成する回答を見直すことでも API 料金を抑えられます。ここでは、実際の開発で取り入れやすい 4 つの方法を紹介します。</p>
+<h3 id="d2-14">① Prompt を簡潔にする</h3>
+<p>Prompt は、回答に必要な情報に絞って簡潔にまとめましょう。同じ指示の繰り返しや、回答に関係のない背景情報を減らし、必要な条件を箇条書きなどで整理すると、回答の質を保ちながら入力トークンを抑えられます。単に短くするのではなく、必要な前提や条件は残すことがポイントです。</p>
+<h3 id="d2-15">② 会話履歴を管理する</h3>
+<p>過去のやり取りをすべて入力し続けると、会話が長くなるほど入力トークンが増えます。現在の質問に関係の薄い履歴を省くほか、長い会話を要約して引き継ぐ方法も有効です。</p>
+<p>要約には、「ユーザーの目的」「決まった条件」「現在の課題」など、今後の回答に必要な情報を残します。金額や日付、明示された制約など、正確さが求められる情報も省かないようにしましょう。</p>
+<h3 id="d2-16">③ 出力トークンを制御する</h3>
+<p>入力だけでなく、モデルが生成する回答の長さも料金に影響します。必要以上に詳しい説明や、同じ内容の繰り返しを避けることで、出力トークンを抑えられます。</p>
+<p>例えば、簡単な質問に対しては「要点を 3 つ以内で説明してください」「結論から簡潔に回答してください」と指定すれば、必要な情報に絞った回答を得やすくなります。また、API ではモデルごとに用意された最大出力トークン数の設定を使い、生成できる長さに上限を設けることもできます。</p>
+<p>設定した上限が低すぎると、必要な説明まで出力されず、回答が途中で終わることがあります。タスクに必要な長さを見積もって設定しましょう。</p>
+<h3 id="d2-17">④ モデルを使い分ける</h3>
+<p>モデルによって入力・出力の単価は異なるため、タスクの難易度に応じて使い分けることも料金を抑える方法の一つです。</p>
+<p>単純な分類や定型的な情報抽出には低コストのモデルを使い、複雑な推論や高度な文章生成には高性能なモデルを使う、といった使い分けが考えられます。</p>
+<p>ただし、単価だけでなく回答品質や処理速度も考慮しましょう。品質が足りず再試行や人手による修正が増えると、かえってコストがかさむことがあります。</p>
+<p>これらの方法をタスクに応じて組み合わせることで、回答品質を保ちながら API 料金を抑えやすくなります。共通する入力が多い場合は、Prompt Caching も併用すると効果的です。</p>
+<h2 id="d2-18">7. まとめ</h2>
+<p>トークンは、テキストをモデルが扱うための単位であるだけでなく、<a href="#d3-7">コンテキストウィンドウ</a>の使用量や API 料金にも関わっています。</p>
+<p>LLM を利用・開発する際は、入力内容や会話履歴、出力の長さを見直し、共通する入力には Prompt Caching を活用するなど、用途に応じた工夫が重要です。トークンの仕組みを理解しておくことで、必要な情報量とコストのバランスを考えながら LLM を活用できます。</p>
+</article>
+<article id="d3">
+<h1 data-nav="LLM のコンテキストとは何か">LLM のコンテキストとは何か？コンテキストウィンドウと管理方法をわかりやすく解説</h1>
+<h2 id="d3-1">1. はじめに</h2>
+<p>例えば、LLM を使った旅行アシスタントに京都旅行の相談をするとします。会話の最初に「魚介類にアレルギーがあります」と伝えたにもかかわらず、旅程について何度もやり取りした後で夕食のおすすめを尋ねると、寿司店を勧められたとします。</p>
+<p>このように、同じ会話の中でも、以前に伝えた情報が回答に反映されないことがあります。この現象を理解するうえで重要になるのが、コンテキスト（Context）と<a href="#d3-7">コンテキストウィンドウ</a>（Context Window）です。</p>
+<p>この記事では、LLM の基本的な仕組みを学び始めた方や、LLM アプリケーションの開発に取り組む方に向けて、LLM が回答を生成する際にどのような情報を参照しているのか、なぜ扱える情報量に上限があるのかを解説します。さらに、長い会話や大量の情報を扱う際の課題と、LLM アプリケーションにおけるコンテキストの管理方法についても紹介します。</p>
+<h2 id="d3-2">2. コンテキストとは</h2>
+<h3 id="d3-3">2.1 コンテキストの定義</h3>
+<p>LLM が回答を生成する際に参照する入力情報のまとまりを、コンテキスト（Context）と呼びます。コンテキストは、ユーザーが入力した最新の質問だけを指すものではありません。システムからの指示や過去の会話、外部から取得した資料など、その時点でモデルに渡される情報全体を含みます。</p>
+<p>モデルが学習時に獲得した知識と、コンテキストは別のものです。学習済みの知識はモデルのパラメータに反映されています。一方、コンテキストは、特定のリクエストに回答するために入力として与えられる情報です。</p>
+<h3 id="d3-4">2.2 コンテキストに含まれる情報</h3>
+<p>コンテキストに含まれる情報は、アプリケーションの設計や利用する機能によって異なります。旅行アシスタントを例にすると、次のような情報が考えられます。</p>
+<table>
+<thead><tr><th>内容</th><th>旅行アシスタントの例</th></tr></thead>
+<tbody>
+<tr><td>システムや<br>開発者からの指示</td><td>「あなたは旅行アシスタントです。<br>レストランを提案するときは、<br>ユーザーの食事制限を考慮してください」</td></tr>
+<tr><td>会話履歴</td><td>「魚介類にアレルギーがあります」という<br>過去の発言や、それに対するアシスタントの返答</td></tr>
+<tr><td>外部から取得した資料</td><td>京都の飲食店に関するガイドや、<br>検索で見つかったレストランの情報</td></tr>
+<tr><td>ツールの定義</td><td>レストラン検索ツールの機能や、<br>検索時に指定する引数</td></tr>
+<tr><td>ツールの実行結果</td><td>レストラン検索ツールが返した店舗の一覧</td></tr>
+<tr><td>今回のユーザー入力</td><td>「2 日目の夕食はどこがいいですか？」という質問</td></tr>
+</tbody>
+</table>
+<p>これらが毎回すべて含まれるわけではありません。例えば、外部資料やツールの定義は、それらを利用する場合にコンテキストへ追加されます。また、画像や音声に対応したモデルでは、テキスト以外の情報が含まれることもあります。</p>
+<p>ユーザーがチャット画面で見ているのは、主に自分の発言とアシスタントの返答です。しかし、実際にモデルへ渡されるコンテキストには、画面には表示されない指示やツールの情報なども含まれます。</p>
+<h3 id="d3-5">2.3 LLM が複数ターンの会話を続けられる仕組み</h3>
+<p>LLM が過去の会話を覚えているように見えるのは、一般的なチャットアプリでは、アプリケーションが過去のメッセージを次のリクエストに含めてモデルへ送っているためです。</p>
+<p>例えば、旅行アシスタントとの会話では、次のようにコンテキストが組み立てられます。</p>
+<table>
+<thead><tr><th>タイミング</th><th>モデルに渡される情報の例</th></tr></thead>
+<tbody>
+<tr><td>1 回目のリクエスト</td><td>システムからの指示<br>＋「魚介類にアレルギーがあります」</td></tr>
+<tr><td>2 回目のリクエスト</td><td>システムからの指示<br>＋1 回目のユーザー発言とアシスタントの返答<br>＋「京都でおすすめの飲食店は？」</td></tr>
+<tr><td>3 回目のリクエスト</td><td>システムからの指示<br>＋それまでの会話履歴<br>＋「祇園周辺にもありますか？」</td></tr>
+</tbody>
+</table>
+<p>このように、アプリケーションが過去のやり取りを引き継ぐことで、LLM は前の質問や回答を踏まえて返答できます。モデルが前回のリクエストを自動的に記憶しているわけではなく、回答を生成するたびに、その時点で必要な情報がコンテキストとして渡されています。</p>
+<p>ただし、画面に表示されている過去のメッセージが、すべて次のリクエストに含まれるとは限りません。アプリケーションによっては、<strong>古いメッセージを省いたり、要点を要約したり、今回の質問に関連する情報だけを選んで渡したり</strong>します。</p>
+<p>そのため、以前伝えた情報の詳細が今回のコンテキストに含まれていなければ、LLM はその情報を踏まえて回答できないことがあります。</p>
+<h2 id="d3-6">3. コンテキストウィンドウとは</h2>
+<h3 id="d3-7">3.1 コンテキストウィンドウの定義</h3>
+<p>コンテキストが 1 回のリクエストでモデルに渡される情報全体を指すのに対し、コンテキストウィンドウ（Context Window）は、モデルが 1 回の処理で扱えるトークン数の上限を指します。言い換えると、モデルが一度に参照し、回答を生成するために利用できる情報量の上限です。</p>
+<p>コンテキストウィンドウの大きさはモデルによって異なります。また、同じシリーズのモデルでも、種類によって上限が異なる場合があります。</p>
+<p>容量を表す単位にはトークン（Token）が使われます。トークンは文章をモデルが処理できる単位に分割したもので、必ずしも 1 文字や 1 単語と一致するわけではありません。分割のされ方は、使用するモデルや言語などによって変わります。</p>
+<h3 id="d3-8">3.2 入力トークンと出力トークン</h3>
+<p>LLM にリクエストを送るとき、モデルに渡す情報は入力トークン（Input Tokens）として処理されます。そして、モデルが回答を生成すると、その分のトークンは出力トークン（Output Tokens）として数えられます。</p>
+<p>入力トークンに含まれるのは、今回の質問だけではありません。前の章で紹介したシステムや開発者からの指示、会話履歴、ツールの定義と実行結果、検索で取得した資料なども入力に含まれます。</p>
+<p>多くのモデルでは、入力と生成する出力（モデルによっては推論用トークンも含む）の合計を、<a href="#d3-7">コンテキストウィンドウ</a>の上限内に収める必要があります。そのため、ウィンドウの容量をすべて入力に使えるわけではありません。回答を生成するための余裕も残しておく必要があります。また、コンテキストウィンドウとは別に、モデルごとに最大出力トークン数が定められている場合もあります。</p>
+<p>例えば、コンテキストウィンドウが 32,000 トークンのモデルを使う場合、1 回のリクエストを次のように考えることができます。</p>
+<table>
+<thead><tr><th>区分</th><th>内容</th><th>トークン数</th></tr></thead>
+<tbody>
+<tr><td>入力</td><td>システム・開発者からの指示</td><td>1,000</td></tr>
+<tr><td>入力</td><td>ツールの定義</td><td>2,000</td></tr>
+<tr><td>入力</td><td>これまでの会話履歴</td><td>12,000</td></tr>
+<tr><td>入力</td><td>検索資料やツールの実行結果</td><td>7,000</td></tr>
+<tr><td>入力</td><td>今回のユーザーの質問</td><td>2,000</td></tr>
+<tr><td></td><td><strong>入力の合計</strong></td><td><strong>24,000</strong></td></tr>
+<tr><td>出力</td><td>回答の生成に使える容量</td><td>8,000</td></tr>
+<tr><td></td><td><strong>合計</strong></td><td><strong>32,000</strong></td></tr>
+</tbody>
+</table>
+<p>この例では、入力だけで 24,000 トークンを使っているため、ウィンドウ上は回答の生成に最大 8,000 トークン分の余裕があります。入力が長くなるほど、回答に使える容量は少なくなります。ただし、実際に生成できる上限は、モデルごとの最大出力制限によってさらに小さくなる場合があります。</p>
+<p>なお、これは入力と出力の合計がコンテキストウィンドウに含まれるモデルを想定した単純化した例です。実際には、モデルごとの最大出力トークン数や、画像などの非テキスト情報、推論モデルでは内部推論に使うトークンも考慮する必要があります。</p>
+<h3 id="d3-9" data-nav="3.3 上限を超えると">3.3 コンテキストウィンドウの上限を超えるとどうなるのか</h3>
+<p><a href="#d3-7">コンテキストウィンドウ</a>には上限があるため、入力する情報が多すぎたり、回答の生成中に残りの容量を使い切ったりすると、リクエストを正常に完了できないことがあります。</p>
+<p>上限を超えたときの挙動は、モデルや API、アプリケーションの実装によって異なります。代表的なケースは次のとおりです。</p>
+<table>
+<thead><tr><th>状況</th><th>起こり得ること</th></tr></thead>
+<tbody>
+<tr><td>入力だけで<br>コンテキストウィンドウの<br>上限を超えている</td><td>API にそのまま送信すると、<br>エラーになり回答を<br>生成できないことがある</td></tr>
+<tr><td>生成中に最大出力トークン数<br>またはコンテキストウィンドウの<br>上限に達する</td><td>回答が途中で終了することがある</td></tr>
+<tr><td>アプリケーション側で<br>上限超過を防ぐ仕組みがある</td><td>古い会話を削除する、要約に置き換える、<br>今回の質問に関係する情報だけを残す、<br>といった処理が行われる</td></tr>
+</tbody>
+</table>
+<p>ここで注意したいのは、コンテキストウィンドウの上限に近づいたとき、LLM が必ず自動的に古い会話を削除するわけではないという点です。API に直接リクエストを送る場合、入力が上限を超えていればエラーになることがあります。一方、チャットアプリでは、アプリケーション側が会話履歴を整理してからモデルに送る場合もあります。</p>
+<p>そのため、アプリケーションが履歴を整理している場合、チャット画面に表示されている過去のメッセージがすべて今回のコンテキストに含まれているとは限りません。</p>
+<h2 id="d3-10">4. なぜコンテキストの管理が必要なのか</h2>
+<p><a href="#d3-7">コンテキストウィンドウ</a>の容量が大きくなれば、一度に多くの情報をモデルへ渡せるようになります。しかし、容量の上限まで情報を詰め込めば、常により良い回答が得られるわけではありません。長いコンテキストには、回答の正確さ、API の利用コスト、応答時間に関わる課題があります。</p>
+<h3 id="d3-11">4.1 長いコンテキストによる性能の低下</h3>
+<p><a href="#d3-7">コンテキストウィンドウ</a>に収まっている情報であっても、モデルがそのすべてを同じように正確に利用できるとは限りません。入力が長くなると、必要な情報を見つけたり、周囲の情報と区別して回答に反映したりすることが難しくなる場合があります。このように、入力の長さが増すにつれてモデルの情報利用が不安定になる現象は、Context Rot と呼ばれることがあります。</p>
+<p>例えば、旅行アシスタントとの会話で、ユーザーが最初に「魚介類にアレルギーがあります」と伝えたとします。その後、観光地や交通手段、宿泊先などについて長くやり取りを続けると、コンテキストには多くの情報が含まれるようになります。アレルギーの情報が残っていても、周囲に大量の会話や検索結果があることで、モデルがその条件を回答に十分反映できない可能性があります。</p>
+<p>2025 年に Chroma が公開した <a href="https://www.trychroma.com/research/context-rot">Context Rot に関する調査</a>では、複数のタスクを用いて 18 種類の LLM を評価し、入力長の変化が性能に与える影響を検証しています。下図はそのうちの Repeated Words というタスクの結果です。モデルには、同じ単語を繰り返した列の中に一つだけ異なる単語を含め、その列を正確に再現するよう指示します。この実験では、入力が長くなるにつれて再現すべき出力も長くなり、図に示された 4 つのモデルすべてでスコアが低下しています。</p>
+<p><img src="https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/4533726/f92f12f2-a007-4a9b-9dbe-24e5255731ce.png" alt="Repeated Words タスクの結果。横軸は入力トークン数、縦軸は再現の正確さを表すスコア。Claude Sonnet 4、GPT-4.1、Qwen3-32B、Gemini 2.5 Flash のいずれも、入力が長くなるほどスコアが下がっている。"></p>
+<p>図：Repeated Words タスクにおける入力長と再現性能の関係（Chroma, 2025）</p>
+<p>出典：<a href="https://www.trychroma.com/research/context-rot">Context Rot: How Increasing Input Tokens Impacts LLM Performance</a></p>
+<p>ただし、Repeated Words は単語列の再現を評価する合成タスクであり、この図だけで実際の会話タスク全般における性能低下の程度まで判断できるわけではありません。</p>
+<p>長いコンテキストで情報を利用しにくくなる例として、Lost in the Middle という現象も知られています。<a href="https://aclanthology.org/2024.tacl-1.9/">Liu らの研究（2024）</a>では、複数の文書を含む入力から回答に必要な情報を探すタスクなどを用い、関連情報の位置によってモデルの正答率が変化することを示しました。Figure 1 では、回答を含む文書を 20 件の検索結果の中で移動させた場合、GPT-3.5 Turbo の正答率が先頭や末尾よりも中央付近で低くなる傾向が確認できます。</p>
+<p><img src="https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/4533726/2b574d50-ed63-49d8-a6b8-20f9b3293467.png" alt="回答を含む文書の位置と正答率の関係。20 件の文書のうち、回答を含む文書が先頭にあるときの正答率が最も高く、中央付近で最も低くなり、末尾でふたたび上がる U 字型になっている。" width="460"></p>
+<p>図：回答を含む文書の位置と GPT-3.5 Turbo の正答率の関係（Liu et al., 2024, Figure 1）</p>
+<p>出典：<a href="https://aclanthology.org/2024.tacl-1.9/">Lost in the Middle: How Language Models Use Long Contexts</a></p>
+<p>なお、この図は GPT-3.5 Turbo を用いた 2024 年発表の実験結果であり、現行モデルで同じ性能低下が同じ程度に生じることを示すものではありません。</p>
+<p>Context Rot が入力の長さに伴う情報利用の不安定さを広く指すのに対し、Lost in the Middle は、関連情報がコンテキスト内のどこに配置されているかに注目した現象です。どちらも、コンテキストウィンドウの容量が大きいことと、その中の情報をモデルが確実に活用できることは別だと示しています。</p>
+<h3 id="d3-12">4.2 コストと応答時間の増加</h3>
+<p>コンテキストが長くなると、API の利用コストや応答時間にも影響します。</p>
+<p>多くの LLM API では、入力トークン数と出力トークン数に応じて料金が設定されています。チャットアプリケーションが過去の会話を含めて毎回リクエストを送る設計の場合、以前のメッセージも次のリクエストの入力トークンとして再び処理対象になります。そのため、会話が長くなるほど、1 回のリクエストで扱う入力トークン数が増え、利用料金も高くなる可能性があります。</p>
+<p>また、長い入力をモデルが処理するには、それだけ多くの計算が必要になります。入力トークン数が増えると、回答の生成が始まるまでの時間が長くなることがあります。特に、新しく追加された入力が多い場合、最初のトークンが返るまでの待ち時間に影響しやすくなります。OpenAI の <a href="https://developers.openai.com/api/docs/guides/latency-optimization">Latency Optimization ガイド</a>でも、長いプロンプトは最初のトークンが返るまでの遅延につながる場合があると説明されています。</p>
+<p>例えば OpenAI API には、複数のリクエストで同じ入力の先頭部分（prefix）が繰り返し使われる場合、その処理を再利用する Prompt Caching があります。キャッシュがヒットすると、対応する入力部分の料金や処理時間を抑えられます。ただし、キャッシュの対象や条件は API・モデルによって異なり、同じ prefix を再利用できるよう入力の順序などを整える必要があります。詳しくは <a href="https://developers.openai.com/api/docs/guides/prompt-caching">OpenAI の Prompt Caching の説明</a>を参照してください。</p>
+<p>このように、コンテキストを長くすれば必要な情報を多く渡せる一方で、モデルが情報を十分に活用できるとは限らず、コストや応答時間も増える可能性があります。そのため、ウィンドウに入る情報を増やすだけでなく、回答に必要な情報を選び、適切な量に保つことが重要です。</p>
+<h2 id="d3-13">5. コンテキストを管理する 4 つの方法</h2>
+<p>コンテキストの管理とは、毎回のリクエストでモデルに渡す情報を選び、必要な内容を適切な形で用意することです。単に情報を減らすのではなく、回答に必要な情報を残しながら、不要な情報が増えすぎないように調整します。代表的な方法として、Retrieval、<a href="#d3-15">Trimming</a>、<a href="#d3-16">Compaction</a>、<a href="#d3-17">Memory</a> の 4 つがあります。</p>
+<h3 id="d3-14">5.1 必要な情報の取得（Retrieval）</h3>
+<p>Retrieval は、必要な情報をその都度、外部のデータソースから取得してコンテキストに加える方法です。大量の資料を最初からすべてモデルに渡すのではなく、質問に関係する部分だけを検索して利用します。</p>
+<p>検索した情報を LLM に渡して回答を生成させる <a href="#d4">RAG</a>（Retrieval-Augmented Generation）は、この方法を活用した代表的な仕組みです。</p>
+<p>例えば、京都のレストランガイドが数百ページあるとします。ユーザーが「祇園周辺で夕食を食べたい」と尋ねたとき、ガイドの全文をコンテキストに入れる必要はありません。質問に合わせて祇園周辺の店舗情報を検索し、食事制限などの条件に関係する情報を選んでモデルに渡します。</p>
+<p>この方法なら、資料全体を毎回読み込ませずに済み、必要な情報に絞ってコンテキストを構成できます。一方、検索結果に必要な情報が含まれていなかったり、古い情報や質問と関係の薄い情報が取得されたりすると、回答の正確さにも影響します。検索の精度や取得する情報の範囲が重要になります。</p>
+<h3 id="d3-15">5.2 不要な情報の削除（Trimming）</h3>
+<p>Trimming は、現在のタスクに必要なくなった情報をコンテキストから削除する方法です。例えば、古い会話の一部や、すでに役割を終えたツールの実行結果などが対象になります。</p>
+<p>例えば、レストラン検索ツールを実行すると、候補の店舗が 20 件返ってきたとします。ユーザーがその中から 1 件を選んだ後、次のリクエストでほかの候補を参照する必要がなければ、20 件すべてをコンテキストに残しておく必要はありません。選んだ店舗の情報や判断に必要な条件を残し、不要になった検索結果を次のリクエストに含めないようにすれば、不要なトークンの消費を抑えられます。</p>
+<p>また、一定の回数より前の会話を削除し、直近のやり取りだけを残す方法もあります。実装が比較的簡単な一方、削除する情報を会話の新しさだけで判断すると、重要な情報まで失われる可能性があります。例えば、会話の最初に伝えられた「魚介類アレルギー」という条件も、単純に古いという理由で削除されてしまうかもしれません。</p>
+<p>そのため、古い情報を一律に削除するのではなく、今後の回答にも必要な条件や決定事項は残す、または別の場所に保存しておくことが大切です。</p>
+<h3 id="d3-16">5.3 コンテキストの圧縮（Compaction）</h3>
+<p>Compaction は、過去の会話を要約し、元の長い履歴を短い情報に置き換える方法です。<a href="#d3-15">Trimming</a> のように古い会話をそのまま削除するのではなく、重要な内容を要約として残すことで、会話の経緯をある程度引き継げます。</p>
+<p>例えば、京都旅行について 20 回のやり取りを行った場合、そのすべてを次のリクエストに含める代わりに、次のように整理できます。</p>
+<p>「京都旅行は 3 日間。魚介類アレルギーがあり、ホテルは四条周辺で予約済み。1 日目は清水寺を訪問する予定。2 日目の夕食はまだ決まっていない。」</p>
+<p>このように要点をまとめれば、過去の会話をすべて残さなくても、旅行の前提や決定事項を踏まえて会話を続けられます。</p>
+<p>ただし、要約の過程で情報が抜け落ちたり、元の発言の意味が変わってしまったりする可能性があります。例えば、「魚介類アレルギー」が単に「食事制限あり」と要約されると、具体的に何を避けるべきなのかが分からなくなります。重要な条件や確定した決定事項は、要約から抜け落ちないようにする必要があります。また、直近のやり取りは元の形で残し、古い部分を中心に圧縮する方法もあります。</p>
+<h3 id="d3-17">5.4 外部記憶の活用（Memory）</h3>
+<p>Memory は、今後の会話でも役立つ情報をコンテキストの外に保存し、必要になったときに読み込む方法です。会話履歴とは別に、ユーザーのプロフィールやデータベースなどに情報を保持しておけば、新しい会話を始めたときにも利用できます。</p>
+<p>例えば、旅行アシスタントがユーザーの「魚介類アレルギー」という情報をプロフィールに保存しておくとします。ユーザーが後日、新しい会話で大阪旅行について相談した場合、アプリケーションは保存してある情報を読み込み、今回のコンテキストに加えることができます。ユーザーが毎回同じ条件を伝え直す必要がなくなります。ただし、保存した情報が古くなることもあります。変更される可能性のある情報については、ユーザーが内容を確認・修正できるようにし、不要になった情報を削除できる仕組みも用意する必要があります。</p>
+<p>この 4 つの方法は、それぞれ役割が異なり、組み合わせて使うこともできます。例えば、旅行アシスタントであれば、Memory からユーザーの食事制限を読み込み、Retrieval で条件に合うレストランを検索します。その後、<a href="#d3-15">Trimming</a> で不要になった検索結果を削除し、会話が長くなった段階で <a href="#d3-16">Compaction</a> によって過去のやり取りを要約します。こうすることで、必要な情報を保ちながら、コンテキストの増加を抑えられます。</p>
+<h2 id="d3-18">6. まとめ</h2>
+<p>コンテキストとは、LLM が回答を生成する際に参照する情報全体であり、システムからの指示や会話履歴、外部資料、ツールの情報などが含まれます。一般的なチャットアプリでは、アプリケーションが過去のやり取りを次のリクエストに含めることで、複数ターンの会話を実現しています。一方、<a href="#d3-7">コンテキストウィンドウ</a>にはトークン数の上限があり、扱える情報量には限りがあります。</p>
+<p>また、コンテキストウィンドウが大きければ、必ずしもモデルが情報を正確に利用できるとは限りません。長い入力による性能への影響に加え、API の利用コストや応答時間も考慮する必要があります。そのため、LLM アプリケーションでは、Retrieval、<a href="#d3-15">Trimming</a>、<a href="#d3-16">Compaction</a>、<a href="#d3-17">Memory</a> などの方法を目的に応じて組み合わせ、回答に必要な情報を適切に選んでコンテキストを構成することが重要です。</p>
+</article>
+<article id="d4">
+<h1 data-nav="RAG とは何か">RAG とは何か：LLM に資料を調べさせてから答えさせる仕組み</h1>
+<p>従来の FAQ 型チャットボットは、あらかじめ用意された質問と回答をもとに、入力された質問に近い FAQ を探して回答を返す仕組みでした。回答内容を人が管理できるため、想定した質問に対しては安定した回答を返しやすい一方、質問の言い回しが少し変わったり、想定外の質問が入力されたりすると、適切な回答を見つけられないことがあります。</p>
+<p>そこに大規模言語モデル（LLM）が登場し、質問の表現が多少異なっていても、文脈を踏まえて自然な文章で回答できるようになりました。ただし、LLM は知らないことや根拠が不十分なことについても、事実であるかのように、もっともらしい内容を生成する場合があります。</p>
+<table>
+<thead><tr><th></th><th style="text-align:center">正確に答える</th><th style="text-align:center">自然に話せる</th></tr></thead>
+<tbody>
+<tr><td>FAQ 型のチャットボット</td><td style="text-align:center">○</td><td style="text-align:center">×</td></tr>
+<tr><td>LLM</td><td style="text-align:center">△</td><td style="text-align:center">○</td></tr>
+<tr><td><strong>RAG</strong></td><td style="text-align:center">○</td><td style="text-align:center">○</td></tr>
+</tbody>
+</table>
+<p>RAG は、この 2 つをつなぎます。<strong>先に資料を探し出し、その資料をもとに LLM に答えさせる。</strong> 社内の経費規程、先週変わったばかりのルール、あまり知られていない製品など、LLM が学習時に十分な情報を持っていない場合でも、参照可能な資料を用意して検索対象に登録すれば、その情報を使って回答できます。</p>
+<p>名前もそのままの意味です。RAG は Retrieval-Augmented Generation の略で、日本語では「検索拡張生成」と呼ばれます。2020 年に Lewis らの<a href="https://arxiv.org/abs/2005.11401">論文</a>で提案されました。Retrieval は資料を探すこと、Augmented は資料と質問を組み合わせること、Generation は LLM に答えさせることです。LLM 本体のパラメーターは一切変更しません。</p>
+<h2 id="d4-1">全体の流れ：2 つの段階、5 つのステップ</h2>
+<p><img src="https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/4533726/6c3e41fb-8578-480e-8f13-2164d1aa299c.png" alt="RAG の 2 つの段階と 5 つのステップ"></p>
+<p>上の段は、ユーザーが質問する前に済ませておく準備です。資料が変わらなければ、やり直す必要はありません。下の段は、質問のたびに実行されます。番号を付けた 5 つのステップが、RAG の基本的な構成です。以下、順番に見ていきます。</p>
+<h2 id="d4-2">① チャンク分割</h2>
+<p>最初のステップは、文書を検索しやすい大きさに分割することです。分割した文章のまとまりを「チャンク（Chunk）」と呼びます。</p>
+<p>例えば、数十ページある就業規則をそのまま 1 つのベクトルに変換すると、休暇、給与、出張など、異なる話題が 1 つのベクトルに含まれます。その結果、特定の質問に関係する部分を見つけにくくなります。</p>
+<p>一方、細かく分けすぎても問題があります。例えば、「東京 23 区の宿泊費は一泊 12,000 円まで」と「上限を超える場合は上長の承認が必要」が別々のチャンクになると、検索結果によっては後者の条件が抜けてしまいます。</p>
+<p><strong>大切なのは、単に文章を短くすることではなく、検索に必要な情報を残しながら、意味のまとまりを保つことです。</strong></p>
+<h3 id="d4-3">主な分割方法</h3>
+<table>
+<thead><tr><th>分割方法</th><th>仕組み</th><th>特徴</th></tr></thead>
+<tbody>
+<tr><td>固定長分割</td><td>一定の文字数や<br>トークン数で区切る</td><td>実装は簡単だが、<br>文の途中で切れることがある</td></tr>
+<tr><td>構造ベース分割</td><td>見出しや段落に<br>沿って区切る</td><td>文書の構造を保ちやすいが、<br>チャンクの長さが<br>不均一になる</td></tr>
+<tr><td>再帰的分割</td><td>段落、改行、句点など、<br>設定した区切りを<br>優先順に試して分割する</td><td>自然な区切りと<br>チャンクの長さを<br>両立しやすい</td></tr>
+<tr><td>セマンティック<br>分割</td><td>文同士の意味的な<br>類似度などを使い、<br>話題の変化に<br>合わせて区切る</td><td>話題の境界を捉えられるが、<br>処理コストが増える</td></tr>
+</tbody>
+</table>
+<h3 id="d4-4">実装時に注意すること</h3>
+<ul>
+<li><p><strong>Chunk Size と Overlap：</strong> Chunk Size は文書の種類に合わせて調整し、Overlap は境界で情報が失われない程度に設定する一方、大きくしすぎて重複が増えないように注意する。</p></li>
+<li><p><strong>日本語の文章構造：</strong> 「。」「、」などの区切り文字を設定し、見出しもチャンクに含めることで、文章の意味的なまとまりを保つ。</p></li>
+<li><p><strong>トークン数の確認：</strong> 文字数だけで分割サイズを決めず、Embedding モデルの入力トークン数の上限を確認する（上限を超えると、実装によっては文章の一部が切り捨てられ、検索漏れにつながる）。</p></li>
+</ul>
+<h2 id="d4-5">② ベクトル化（Embedding）</h2>
+<p><a href="#d4-2">チャンク分割</a>した文章を、Embedding モデルを使って数値の並び（ベクトル）に変換します。</p>
+<p>例えば、次の 2 つの文章を考えます。</p>
+<ul>
+<li>「出張のホテル代は一泊いくらまで出ますか？」</li>
+<li>「宿泊費の精算基準について」</li>
+</ul>
+<p>使われている単語は異なりますが、内容は関連しています。</p>
+<p>Embedding は、このような文章の意味的な関係をベクトル空間上の距離や類似度で表せるようにする技術です。これによって、キーワードが完全に一致しなくても、関連する文章を検索できます。ただし、<strong>ベクトルが近いことと、質問に正しく答えられることは同じではありません。</strong> 特に、数字、否定表現、例外条件などは、意味が近くても結論が異なる場合があります。</p>
+<h3 id="d4-6">主なモデルと選び方</h3>
+<p>Embedding モデルは、関連する文章同士のベクトルが近くなるように学習されています。その代表的な学習方法が対照学習（Contrastive Learning）です。</p>
+<p>質問と関連文書、意味の似た文章などのペアを利用し、関連性の高い組み合わせと低い組み合わせを区別できるように学習します。</p>
+<p>日本語の RAG で候補になるモデルには、例えば次のようなものがあります。</p>
+<table>
+<thead><tr><th>モデル</th><th>特徴</th></tr></thead>
+<tbody>
+<tr><td>multilingual-e5</td><td>多言語対応。<br>日本語と英語が混在する文書にも利用しやすい</td></tr>
+<tr><td>Ruri</td><td>日本語向けの Embedding モデル。<br>日本語の検索タスクを重視して開発されている</td></tr>
+<tr><td>OpenAI の Embedding モデル</td><td>API で利用でき、<br>モデルを自分で実行・管理する必要がない</td></tr>
+</tbody>
+</table>
+<p>モデルを選ぶ際に確認したいのは、次の 4 点です。</p>
+<ul>
+<li><strong>対応言語</strong>：日本語の文章を適切に扱えるか</li>
+<li><strong>検索性能</strong>：実際に使う文書と質問で、関連する情報を見つけられるか</li>
+<li><strong>入力長と次元数</strong>：どの程度の長さの文章を扱え、保存容量はどれくらい必要か</li>
+<li><strong>実行コスト</strong>：API 料金、メモリ使用量、処理時間などが用途に合っているか</li>
+</ul>
+<p>ベンチマークのスコアは参考になりますが、そこで最も高いモデルが、自分の RAG でも最適とは限りません。例えば、社内規程の検索では、一般的な文章の類似度だけでなく、専門用語、数値、例外条件を含む質問への対応も重要になります。</p>
+<h3 id="d4-7">実装時に注意すること</h3>
+<ul>
+<li><strong>入力形式をモデルの仕様に合わせる：</strong> multilingual-e5 などでは、質問用と文書用で異なるプレフィックスが指定されているため、それぞれ公式仕様に従って付与する。</li>
+<li><strong>質問と文書でベクトル空間をそろえる：</strong> 質問と文書には同じ Embedding モデルを使用し、モデルが指定するクエリ用・文書用の入力形式でベクトル化する。モデルを変更した場合は、原則として文書側のベクトルも再生成する。</li>
+<li><strong>次元数や入力長だけで性能を判断しない：</strong> 次元数や最大入力長が大きくても検索精度が高いとは限らないため、実際の検索結果を比較してモデルを選ぶ。</li>
+</ul>
+<h2 id="d4-8">③ インデックス</h2>
+<p><strong><a href="#d4-5">ベクトル化</a>したデータを、効率よく検索できるように整理・構造化する</strong>工程です。</p>
+<p>例えば、100 万件のベクトルから質問に関連するものを探す場合、すべてのベクトルを一つずつ比較すると計算コストが大きくなります。そこで、あらかじめインデックス（Index）を構築し、検索対象を効率よく絞り込めるようにします。</p>
+<p>なお、ベクトルだけでなく、対応する<a href="#d4-2">チャンク</a>の原文やメタデータ（文書名、更新日など）も一緒に管理します。</p>
+<h3 id="d4-9">主なインデックスの種類</h3>
+<table>
+<thead><tr><th>インデックス</th><th>仕組み</th><th>特徴</th></tr></thead>
+<tbody>
+<tr><td>FLAT</td><td>すべてのベクトルを<br>比較する</td><td>正確だが、<br>データ量が増えると<br>検索コストが大きくなる</td></tr>
+<tr><td>HNSW</td><td>ベクトル間の近傍関係を<br>多層グラフで管理する</td><td>検索が高速だが、<br>メモリ使用量が大きい</td></tr>
+<tr><td>IVF_FLAT</td><td>ベクトルを複数の<br>クラスタに分け、<br>対象を絞って検索する</td><td>比較対象を減らせるが、<br>検索精度は設定に依存する</td></tr>
+<tr><td>IVF_PQ</td><td>IVF にベクトル圧縮<br>（Product Quantization）を<br>組み合わせる</td><td>メモリを節約できるが、<br>圧縮によって精度が<br>低下する場合がある</td></tr>
+</tbody>
+</table>
+<p>実際には、Milvus、Qdrant、Chroma などのベクトルデータベースを利用してインデックスを管理できます。ただし、利用できるインデックスの種類や設定項目は製品によって異なります。</p>
+<h3 id="d4-10">実装時に注意すること</h3>
+<ul>
+<li><strong>インデックスの選択：</strong> データ量、検索速度、メモリ使用量、必要な検索精度を考慮して選択する。最初は FLAT を基準にし、必要に応じて HNSW や IVF と比較するとよい。</li>
+<li><strong>検索精度の評価：</strong> 近似検索では本来の上位候補を見落とす可能性があるため、FLAT の検索結果と比較して Recall@k などで評価する。</li>
+<li><strong>データの更新：</strong> 元文書が更新・削除された場合は、対応する<a href="#d4-2">チャンク</a>、ベクトル、インデックスも適切に更新する。</li>
+</ul>
+<h2 id="d4-11">④ 検索（Retrieval）</h2>
+<p>ユーザーから質問が届いたら、その質問に関連する<a href="#d4-2">チャンク</a>を<a href="#d4-8">インデックス</a>から検索します。</p>
+<p>ベクトル検索では、質問も Embedding モデルで<a href="#d4-5">ベクトル化</a>し、保存済みのベクトルとの類似度を計算して、関連性が高いものを取り出します。このとき、上位何件を取得するかを <code>top-k</code> と呼びます。<strong>検索の目的は、できるだけ多くの文章を集めることではなく、回答に必要な根拠を選び出すことです。</strong></p>
+<h3 id="d4-12">主な検索方法</h3>
+<ul>
+<li><strong>ベクトル検索（Vector Search）：</strong> 質問と文書を<a href="#d4-5">ベクトル化</a>して意味的な類似度で検索する方法で、異なる表現でも関連する文章を見つけられる一方、型番や数値、否定条件などの厳密な一致は苦手。</li>
+<li><strong>キーワード検索（BM25）：</strong> 質問に含まれる単語と文書中の単語の一致度をもとに検索する方法で、固有名詞や製品番号などに強い一方、同義語や異なる言い回しには対応しにくい。</li>
+<li><strong>ハイブリッド検索（Hybrid Search）：</strong> ベクトル検索とキーワード検索の結果を組み合わせる方法で、意味的な関連性とキーワードの一致を両立できる一方、検索結果の統合やパラメーターの調整が必要。</li>
+<li><strong>リランキング（Reranking）：</strong> 最初の検索で取得した候補を Cross-Encoder などで再評価して並べ替える方法で、上位結果の関連性を高められる一方、追加の計算コストがかかり、最初の検索で取得できなかった文書は補えない。</li>
+</ul>
+<h3 id="d4-13">実装時に注意すること</h3>
+<ul>
+<li><p><strong>日本語の<a href="#d1-12">トークン化</a>：</strong> 日本語には単語間の空白がないため、BM25 では MeCab や Elasticsearch の kuromoji などを利用し、適切に単語を分割する必要がある。</p></li>
+<li><p><strong>Query Rewrite：</strong> 質問を検索しやすい表現に書き換えることで検索精度を改善できるが、元の質問意図が変わらないよう、元の質問も保持しておく。</p></li>
+<li><p><strong>Top-k の調整：</strong> 取得件数を増やすと必要な情報を見つけやすくなる一方、無関係な情報も増えるため、実際の質問を使って Recall@k などを評価しながら調整する。</p></li>
+</ul>
+<h2 id="d4-14">⑤ 生成（Generation）</h2>
+<p>最後に、検索で取得した<a href="#d4-2">チャンク</a>とユーザーの質問を LLM に渡し、回答を生成します。</p>
+<p>通常の LLM は、学習済みの知識をもとに回答します。一方、RAG では検索した資料を追加の情報として与え、その内容を根拠に回答させます。</p>
+<p>例えば、オンラインショップの返品ポリシーについて質問された場合、検索した返品規定をプロンプトに含めます。</p>
+<p><strong>プロンプトの例</strong></p>
+<blockquote>
+<p>以下の資料を根拠に質問に回答してください。</p>
+<ul>
+<li>資料に記載されている情報のみを使って回答してください。</li>
+<li>資料で確認できない内容は、推測せず「資料からは確認できません」と答えてください。</li>
+<li>回答には、参照した資料の番号を記載してください。</li>
+</ul>
+<p><strong>資料</strong></p>
+<p>[1] 返品ポリシー</p>
+<p>通常商品の返品は、商品到着後 7 日以内かつ未開封の場合に限り受け付ける。ただし、初期不良がある場合は、開封後でも商品到着後 30 日以内に連絡すれば返品・交換が可能。</p>
+<p><strong>質問</strong></p>
+<p>開封した商品でも返品できますか？</p>
+</blockquote>
+<p>この場合、単純に「返品できる」「返品できない」と回答するのではなく、通常商品と初期不良の場合を区別して説明する必要があります。検索した資料の条件や例外を正しく反映することが、RAG における生成の重要な役割です。</p>
+<h3 id="d4-15">実装時に注意すること</h3>
+<ul>
+<li><strong>コンテキストの長さ：</strong> 関連性の低い<a href="#d4-2">チャンク</a>まで大量に渡すと、重要な情報が埋もれる可能性があるため、必要な情報に絞って LLM に渡す。</li>
+<li><strong>条件や数値の保持：</strong> 金額、対象範囲、例外条件などが回答から抜け落ちないよう、生成結果と元の資料を照合する。</li>
+<li><strong>Prompt だけに依存しない：</strong> 指示によって誤回答を抑制することはできるが、完全には防げないため、回答の根拠や内容を検証する仕組みも設ける。</li>
+</ul>
+<h2 id="d4-16">RAG とファインチューニング</h2>
+<p>RAG とファインチューニングは、どちらも LLM の能力を高めるための手法ですが、役割が異なります。<strong>RAG は外部の知識を回答時に補い、ファインチューニングは追加学習によってモデル自体の振る舞いを調整します。</strong></p>
+<p>例えるなら、ファインチューニングは研修を通じて仕事の進め方を身につけること、RAG は必要なときに手元のマニュアルを参照することに近いです。</p>
+<h3 id="d4-17">RAG とファインチューニングの使い分け</h3>
+<p>両者の主な違いは次のとおりです。</p>
+<table>
+<thead><tr><th>比較項目</th><th>RAG</th><th>ファインチューニング</th></tr></thead>
+<tbody>
+<tr><td>仕組み</td><td>外部の資料を検索し、<br>回答時に LLM へ渡す</td><td>追加学習によって<br>モデルのパラメーターを<br>調整する</td></tr>
+<tr><td>得意なこと</td><td>最新情報や社内固有の<br>知識を使った回答</td><td>回答形式、口調、<br>特定タスクの実行方法の調整</td></tr>
+<tr><td>情報の更新</td><td>文書を更新し、<br><a href="#d4-8">インデックス</a>を再構築する</td><td>新しい学習データを<br>用意して再学習する</td></tr>
+<tr><td>出典の提示</td><td>参照した資料を<br>回答に付けやすい</td><td>モデルの学習結果だけから<br>出典を特定することは難しい</td></tr>
+<tr><td>アクセス制御</td><td>検索時にユーザーの権限に<br>応じて資料を絞り込める</td><td>学習済みの知識を<br>ユーザーごとに<br>制御することは難しい</td></tr>
+<tr><td>主なコスト</td><td>検索システムの<br>構築・運用、検索処理、<br>追加トークン</td><td>学習データの作成、<br>学習処理、<br>モデルの評価・管理</td></tr>
+</tbody>
+</table>
+<p><strong>RAG を使う場面</strong></p>
+<p>社内規程、製品マニュアル、契約書など、具体的な資料を根拠に回答する必要がある場合に適しています。</p>
+<p>特に、情報の更新頻度が高い場合や、回答に出典が求められる場合は RAG が有効です。資料を更新すれば、モデルを再学習させずに最新の情報を検索対象にできます。</p>
+<p><strong>ファインチューニングを使う場面</strong></p>
+<p>モデルの回答方法や特定のタスクに対する性能を改善したい場合に適しています。</p>
+<p>例えば、カスタマーサポートの回答形式を統一する、特定の口調で文章を生成する、商品情報から決まった形式でデータを抽出する、といった用途です。</p>
+<p>ただし、ファインチューニングは単に文書をモデルに覚えさせるための仕組みではありません。学習データの内容や方法によって、特定の知識を習得させることもできますが、頻繁に更新される情報を正確に保持し、必要なときに取り出す用途には RAG のほうが適しています。</p>
+<h3 id="d4-18">RAG とファインチューニングを併用する場合</h3>
+<p>RAG とファインチューニングは、必ずしもどちらか一方を選ぶ必要はありません。両者を組み合わせることで、それぞれの強みを活かすこともできます。</p>
+<p>例えば、カスタマーサポートの AI を開発するとします。</p>
+<ul>
+<li><strong>RAG の役割：</strong> 最新の製品情報、返品規定、保証条件などを検索し、回答に必要な知識を提供する。</li>
+<li><strong>ファインチューニングの役割：</strong> 企業独自の口調や回答形式を学習させ、一定の品質で一貫した回答を生成できるようにする。</li>
+</ul>
+<p>この構成では、製品情報や返品規定が変更されても、RAG 側の資料を更新すれば対応できます。一方、回答の口調や形式はファインチューニングによって調整できます。</p>
+<p>また、ファインチューニングを行う際には、検索結果を含む入力と理想的な回答を学習例として用意することで、モデルに検索資料の利用方法や回答形式を学習させることもできます。</p>
+<p>ただし、ここで注意していただきたいのは、<strong>RAG とファインチューニングを組み合わせること自体を目的にしないことです。</strong> まず RAG を含む基本構成を作り、実際の評価で検索された情報の不足が原因なのか、LLM の回答形式や振る舞いが原因なのかを切り分けます。そのうえで、後者の改善にファインチューニングが有効だと判断できた場合に導入するのが合理的です。</p>
+<h2 id="d4-19">まとめ</h2>
+<ul>
+<li><strong>RAG とは：</strong> 回答の前に関連する資料を検索し、その内容を根拠に LLM に回答させる仕組み。LLM 本体のパラメーターは変更しない。</li>
+<li><strong>5 つのステップ：</strong> <a href="#d4-2">チャンク分割</a>、<a href="#d4-5">ベクトル化</a>、<a href="#d4-8">インデックス</a>は事前の準備で、検索と生成は質問のたびに実行する。</li>
+<li><strong>方法の選び方：</strong> どのステップにも複数の方法があるため、文書の種類やデータ量に合わせて選び、実際の質問で検索結果を評価しながら調整する。</li>
+<li><strong>ファインチューニングとの使い分け：</strong> RAG は外部の知識を回答時に補い、ファインチューニングはモデルの振る舞いを調整する。更新が多く、出典が求められる知識には RAG が適している。</li>
+</ul>
+</article>
+<article id="d5">
+<h1 data-nav="プロンプトの基本構造と変遷">プロンプトの基本構造とプロンプトエンジニアリングの変遷</h1>
+<h2 id="d5-1">1. はじめに</h2>
+<p>LLM（大規模言語モデル）を利用したアプリケーションでは、モデルにどのような指示を与えるかによって、出力の内容や形式が変わります。また、<a href="#d7-1">AI エージェント</a>のように外部のデータやツールを利用するアプリケーションでは、指示の書き方だけでなく、モデルにどのような情報を渡すかも考える必要があります。</p>
+<p>本記事では、議事録を作成するアプリケーションを例に、プロンプトの基本概念と設計方法を解説します。さらに、モデルや API の機能の発展に伴って<a href="#d5-5">プロンプトエンジニアリング</a>がどのように変化してきたのか、<a href="#d5-16">コンテキストエンジニアリング</a>との関係も含めて整理します。</p>
+<h2 id="d5-2">2. プロンプトとは</h2>
+<h3 id="d5-3">2.1 プロンプトの基本概念</h3>
+<p>プロンプト（Prompt）とは、LLM に与える指示や質問、処理対象のデータなどのことです。LLM は、与えられた入力をもとに次のトークンを予測しながら、回答を生成します。</p>
+<p>例えば、会議の文字起こしから議事録を作成する場合、次のようなプロンプトを与えます。</p>
+<pre><code>以下の会議内容をもとに、議事録を作成してください。
+
+佐藤：新機能のリリースは来週の金曜日にしましょう。
+田中：分かりました。それまでに動作確認を終わらせます。</code></pre>
+<p>この例では、議事録を作成するという指示と、処理対象となる会議の文字起こしが含まれています。同じ文字起こしでも、「決定事項だけを抽出してください」と指示すれば、出力内容も変わります。</p>
+<p>プロンプトは主にテキストで記述しますが、マルチモーダルモデルでは画像などを入力として組み合わせることもできます。</p>
+<h3 id="d5-4">2.2 システムプロンプトとユーザープロンプト</h3>
+<p>LLM をアプリケーションに組み込む場合、開発者が設定する指示とユーザーが入力する内容を分けてモデルに渡すことができます。代表的なものが、システムプロンプト（System Prompt）とユーザープロンプト（User Prompt）です。</p>
+<ul>
+<li>システムプロンプト：アプリケーションにおけるモデルの役割、動作ルール、制約などを開発者が設定するものです。</li>
+<li>ユーザープロンプト：ユーザーがモデルに依頼する具体的なタスクや、今回処理してほしいデータなどを含むものです。</li>
+</ul>
+<p>議事録作成アプリケーションを例に、両者を分けてみます。</p>
+<p><strong>システムプロンプト（開発者が設定）：</strong></p>
+<pre><code>あなたは議事録を作成するアシスタントです。
+会議の文字起こしをもとに、決定事項とToDoを整理してください。
+会議で言及されていない情報は追加しないでください。</code></pre>
+<p><strong>ユーザープロンプト（ユーザーが入力）：</strong></p>
+<pre><code>以下の会議内容を議事録にまとめてください。
+
+佐藤：新機能のリリースは来週の金曜日にしましょう。
+田中：分かりました。それまでに動作確認を終わらせます。</code></pre>
+<p>システムプロンプトに共通の処理ルールを設定しておけば、ユーザーは会議ごとに同じ指示を書く必要がなくなります。</p>
+<p>両者の関係は、プログラミングにおける関数の定義と引数に似ています。システムプロンプトが共通の処理方針を定め、ユーザープロンプトが今回の処理内容を指定するという関係です。ただし、通常の関数とは異なり、LLM が指示どおりに動作するとは限りません。</p>
+<p>また、システムプロンプトとユーザープロンプトには、指示の優先順位が設けられていることがあります。開発者の指示をユーザーの指示より優先する仕組みでは、ユーザーが議事録とは関係のないタスクを依頼しても、モデルは開発者が設定したルールに従うよう設計されています。ただし、指示の優先順位だけで意図しない動作を完全に防げるわけではありません。</p>
+<p>なお、API によってメッセージの役割や指示の指定方法は異なります。本記事では、開発者が設定する共通の指示をシステムプロンプトと呼びます。</p>
+<h2 id="d5-5">3. プロンプトエンジニアリングとは</h2>
+<h3 id="d5-6">3.1 プロンプトエンジニアリングの目的</h3>
+<p>プロンプトエンジニアリング（Prompt Engineering）とは、LLM から目的に合った出力を得るために、プロンプトを設計・改善する手法です。モデルのパラメータを変更するのではなく、モデルに与える入力を工夫します。</p>
+<p>例えば、議事録作成アプリケーションで「会議の内容をまとめてください」とだけ指示した場合、文章による要約が返ってくることもあれば、箇条書きで議事録が生成されることもあります。また、担当者や期限など、業務上必要な情報が省略される可能性もあります。</p>
+<p>人間にとっては当たり前の要件でも、モデルにとっては明確であるとは限りません。必要な情報や判断基準、出力形式を具体的に伝えることで、期待する結果を得やすくなります。</p>
+<p>実際の開発では、プロンプトを一度書いて終わりにするのではなく、複数の入力データで出力を確認し、情報の抜け漏れや形式のばらつきなどを見ながら改善していきます。</p>
+<h3 id="d5-7">3.2 プロンプトの基本構成</h3>
+<p>プロンプトには、タスクに応じて以下のような要素を含めることができます。</p>
+<table>
+<thead><tr><th>要素</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>指示（Instruction）</td><td>モデルに実行してほしいタスク</td></tr>
+<tr><td>背景情報（Context）</td><td>タスクを理解するために必要な前提や背景</td></tr>
+<tr><td>入力データ（Input Data）</td><td>要約や分類、分析などの処理対象となるデータ</td></tr>
+<tr><td>制約条件（Constraints）</td><td>処理時に守ってほしいルールや条件</td></tr>
+<tr><td>出力形式（Output Format）</td><td>回答の構成や書式</td></tr>
+<tr><td>例示（Examples）</td><td>期待する入力と出力の具体例</td></tr>
+</tbody>
+</table>
+<p>先ほどの議事録作成タスクに、これらの要素のうち、例示以外の 5 つを取り入れてみます。</p>
+<pre><code>【指示】
+会議の文字起こしから議事録を作成してください。
+
+【背景情報】
+ソフトウェア開発チームの定例会議です。
+議事録は、会議後のタスク管理に使用します。
+
+【入力データ】
+佐藤：新機能のリリースは来週の金曜日にしましょう。
+田中：分かりました。それまでに動作確認を終わらせます。
+
+【制約条件】
+会議で言及されていない情報は追加しないでください。
+担当者や期限が不明な場合は「不明」と記載してください。
+
+【出力形式】
+決定事項とToDoに分けて、箇条書きで出力してください。
+各ToDoには、内容・担当者・期限を記載してください。</code></pre>
+<p>指示だけでは判断しにくかった部分が、背景情報や制約条件によって具体化されています。出力形式を指定することで、会議ごとに異なる書式で議事録が生成されることも抑えられます。</p>
+<p>すべてのプロンプトに 6 つの要素が必要なわけではありません。単純な翻訳や要約であれば、指示と入力データだけで十分な場合もあります。</p>
+<h3 id="d5-8">3.3 Zero-shot Prompting と Few-shot Prompting</h3>
+<p>タスクの指示に加えて、期待する入出力の例を与えるかどうかによって、プロンプトの設計方法を区別できます。</p>
+<p><strong>Zero-shot Prompting</strong></p>
+<p>Zero-shot Prompting は、入出力の例を与えずにタスクを実行させる方法です。3.2 のプロンプトも、処理対象の会議内容と指示は含まれていますが、完成した議事録の例は含まれていないため、Zero-shot Prompting にあたります。</p>
+<p><strong>Few-shot Prompting</strong></p>
+<p>Few-shot Prompting は、プロンプトに少数の具体例を含め、モデルに期待する処理や出力のパターンを示す方法です。</p>
+<p>例えば、3.2 のプロンプトに以下のような例示を追加します。</p>
+<pre><code>【例1】
+入力：
+鈴木：テスト環境を更新しましょう。
+山田：私が水曜日までに対応します。
+
+出力：
+決定事項
+- テスト環境を更新する
+
+ToDo
+- 内容：テスト環境の更新 / 担当者：山田 / 期限：水曜日
+
+【例2】
+入力：
+鈴木：障害対応マニュアルを見直しましょう。
+山田：私が対応します。
+
+出力：
+決定事項
+- 障害対応マニュアルを見直す
+
+ToDo
+- 内容：障害対応マニュアルの見直し / 担当者：山田 / 期限：不明</code></pre>
+<p>この 2 つの例を示すことで、モデルは指定された書式だけでなく、期限が明示されていない場合の扱いも把握しやすくなります。</p>
+<p>Few-shot Prompting は、独自の分類基準や業務ルールなど、文章だけでは伝えにくい条件を示すときに有効です。一方、例を増やすと入力トークン数も増えるため、まずは例示なしで試し、必要に応じて代表的な例を追加するとよいでしょう。</p>
+<h2 id="d5-9">4. プロンプトエンジニアリングの変化</h2>
+<p>LLM や API、エージェントの機能が発展し、従来はプロンプトの書き方で対応していた課題の一部を、専用の機能で解決できるようになりました。代表的なものとして、推論、<a href="#d5-11">Structured Outputs</a>、<a href="#d7-7">Agent Skills</a> を紹介します。</p>
+<h3 id="d5-10">4.1 推論（Reasoning）</h3>
+<p>複数の条件を整理したり、論理的な判断を行ったりするタスクでは、モデルにすぐ答えを出させるよりも、途中の推論を経て回答させた方が、精度が向上する場合があります。</p>
+<p>こうした考え方に基づく手法が、Chain-of-Thought（CoT）Prompting です。推論過程を含む例を与えたり、「ステップごとに考えてください」と指示したりすることで、モデルに中間的な推論を生成させます。</p>
+<p>例えば、議事録作成時に以下のような指示を追加する方法があります。</p>
+<pre><code>ステップごとに考えてください。
+どの発言を根拠に決定事項とToDoを判断したのかを順に示し、
+最後に議事録を作成してください。</code></pre>
+<p>現在は、最終的な回答を生成する前に内部で推論を行う、推論モデル（Reasoning Model）も利用できます。モデルによっては、API のパラメータで推論の程度を調整することもできます。</p>
+<p>このようなモデルでは、推論を促すための指示が必ずしも必要ではありません。<a href="https://developers.openai.com/api/docs/guides/reasoning-best-practices">OpenAI の公式ドキュメント</a>でも、推論モデルに対しては、ステップごとの思考を求めるよりも、タスクの目的や制約を明確に伝えることが推奨されています。</p>
+<p>ただし、業務上必要な判断基準まで省略できるわけではありません。議事録であれば、「提案段階の内容は決定事項に含めない」といったルールは、引き続きプロンプトで指定する必要があります。</p>
+<h3 id="d5-11">4.2 Structured Outputs</h3>
+<p>LLM の出力を人間が読むだけでなく、プログラムで処理する場合は、出力形式の安定性が重要になります。</p>
+<p>例えば、議事録から抽出した ToDo をタスク管理ツールに登録するには、内容・担当者・期限をプログラムで個別に取得できる形式にする必要があります。従来は、プロンプトに以下のような指示を書く方法がよく使われていました。</p>
+<pre><code>ToDoをJSON形式で出力してください。
+各ToDoにはtask、assignee、deadlineの3項目を含めてください。
+JSON以外の文章は出力しないでください。</code></pre>
+<p>しかし、これだけでは項目名が変わったり、必要な項目が欠けたりする可能性があります。</p>
+<p>Structured Outputs は、開発者が定義した JSON Schema に沿ってモデルの出力を生成させる機能です。JSON Schema とは、JSON データの構造、各項目の型、必須項目などを定義するための仕様です。</p>
+<p>例えば、<code>task</code>、<code>assignee</code>、<code>deadline</code> の 3 項目を必須の文字列として定義し、対応する API で厳密なスキーマ制約を有効にすると、正常に生成された出力は指定の構造に従います。出力例は以下のとおりです。</p>
+<pre><code data-lang="json">{
+  "task": "動作確認",
+  "assignee": "田中",
+  "deadline": "来週の金曜日"
+}</code></pre>
+<p>プロンプトだけで形式を指定する場合とは異なり、スキーマに適合する出力を受け取れるため、後続のプログラムで扱いやすくなります。ただし、生成の中断や応答の拒否などは別途処理する必要があります。</p>
+<p>Structured Outputs はデータの型や構造などを制約する機能であり、内容の事実性までは保証しません。例えば、期限が不明な場合に「不明」と記載するという判断基準は、プロンプトなどで明示する必要があります。</p>
+<h3 id="d5-12">4.3 Agent Skills</h3>
+<p><a href="#d7-1">AI エージェント</a>（AI Agent）は、LLM を利用し、必要に応じてツールを呼び出しながらタスクを進めるシステムです。議事録の作成だけでなく、メールの作成や資料の調査など、複数のタスクに対応するエージェントもあります。</p>
+<p>それぞれのタスクに固有の手順やルールをすべて<a href="#d5-4">システムプロンプト</a>に記述すると、指示が長くなり、今回のタスクとは関係のない情報までモデルに渡すことになります。</p>
+<p><a href="#d7-7">Agent Skills</a> は、特定のタスクに必要な指示や関連資料をまとめ、エージェントが必要に応じて利用できるようにする仕組みです。<a href="https://agentskills.io/specification">Agent Skills の公開仕様</a>では、タスクの手順などを <code>SKILL.md</code> に記述し、必要に応じて参照資料やスクリプトを追加できます。</p>
+<p>例えば、社内向けエージェントに以下の 3 つの Skill を用意したとします。</p>
+<table>
+<thead><tr><th>Skill</th><th>含まれる指示</th></tr></thead>
+<tbody>
+<tr><td>議事録作成</td><td>決定事項の抽出方法、ToDo の書式、社内用語のルール</td></tr>
+<tr><td>メール作成</td><td>宛先に応じた文体、署名、メールの書式</td></tr>
+<tr><td>資料調査</td><td>情報の収集方法、出典の記載ルール</td></tr>
+</tbody>
+</table>
+<p>通常は各 Skill の名前と説明を参照し、ユーザーから議事録の作成を依頼されたときに、該当する Skill の詳細を読み込みます。メール作成や資料調査の詳細な指示まで、常に読み込む必要はありません。</p>
+<p>この仕組みを Progressive Disclosure（段階的な情報開示）と呼びます。タスクごとに指示を分けて管理・再利用できるほか、不要な指示による入力トークンの消費も抑えられます。</p>
+<p>Agent Skills はプロンプトを不要にするものではなく、プロンプトに含める指示をどのように管理し、いつモデルに渡すかを変える仕組みです。</p>
+<h2 id="d5-13">5. プロンプトとコンテキストの関係</h2>
+<h3 id="d5-14">5.1 コンテキストとは</h3>
+<p>コンテキスト（Context）とは、モデルが回答を生成する際に参照できる入力情報全体を指します。ここでは 3.2 で紹介した「背景情報」よりも広い意味で使っており、プロンプト全体もコンテキストの一部です。</p>
+<p>LLM を利用したアプリケーションでは、<a href="#d5-4">システムプロンプト</a>やユーザープロンプトに加え、会話履歴、外部から取得した資料、ツールの定義や実行結果などもコンテキストに含まれます。</p>
+<p>例えば、議事録を生成した後に「ToDo だけを表形式にしてください」と依頼した場合、先ほどの会話内容がモデルの入力に引き継がれていれば、その内容を踏まえて回答できます。</p>
+<h3 id="d5-15">5.2 コンテキストウィンドウとは</h3>
+<p><a href="#d3-7">コンテキストウィンドウ</a>（Context Window）とは、LLM が一度の処理で扱えるトークン数の上限です。</p>
+<p>例えば、入力と出力の合計で 32,000 トークンを扱えるモデルに 28,000 トークンの入力を渡すと、生成に利用できる容量は最大 4,000 トークンになります。実際には、モデル固有の最大出力トークン数や、一部のモデルで内部推論に使用されるトークンも考慮する必要があります。</p>
+<p>また、容量の上限に収まっていても、無関係な情報を大量に含めると、モデルが必要な情報を適切に利用できなくなる場合があります。そのため、渡す情報の量だけでなく、タスクとの関連性も重要です。</p>
+<h2 id="d5-16">6. コンテキストエンジニアリングとは</h2>
+<h3 id="d5-17">6.1 プロンプトエンジニアリングとの違い</h3>
+<p>コンテキストエンジニアリング（Context Engineering）とは、LLM がタスクを適切に実行できるように、必要な情報を選択し、コンテキストを構成・管理する手法です。</p>
+<p><a href="#d5-5">プロンプトエンジニアリング</a>が主に指示や例示などの設計に焦点を当てるのに対し、コンテキストエンジニアリングは、会話履歴や外部データなども含めた入力情報全体を対象とします。両者は対立するものではなく、コンテキストエンジニアリングはプロンプトエンジニアリングの考え方をより広い範囲に拡張したものといえます。</p>
+<h3 id="d5-18" data-nav="6.2 コンテキストの設計">6.2 LLM アプリケーションにおけるコンテキストの設計</h3>
+<p>例えば、議事録作成アプリケーションでは、プロンプトの設計に加えて、以下のような判断が必要になります。</p>
+<ul>
+<li>前回の会議に言及している場合は、関連する過去の議事録を取得し、今回の発言と区別してモデルに渡す。</li>
+<li>文字起こしが長すぎる場合は、分割して処理し、各部分の結果を統合するなどの方法で情報を整理する。</li>
+<li><a href="#d7-7">Agent Skills</a> を利用する場合は、議事録作成に必要な Skill の詳細を読み込む。</li>
+</ul>
+<p>こうした情報の取得や選択、管理も、LLM アプリケーションの出力品質を左右する開発上の重要な要素です。</p>
+<h2 id="d5-19">7. まとめ</h2>
+<p>本記事では、プロンプトの基本概念から、LLM アプリケーションにおけるプロンプトの設計方法とその変化までを解説しました。</p>
+<p><a href="#d5-5">プロンプトエンジニアリング</a>では、タスクの目的や制約条件、出力形式を明確にし、必要に応じて具体例を与えることで、モデルから期待する結果を得やすくします。推論モデルや <a href="#d5-11">Structured Outputs</a>、<a href="#d7-7">Agent Skills</a> の登場によって、従来はプロンプトの書き方で対応していた課題の一部を、モデルや API、アプリケーションの機能で解決できるようになりました。</p>
+<p>LLM アプリケーションの開発では、プロンプトを適切に設計することに加え、モデルにどの情報をいつ渡すかというコンテキスト全体の設計も重要です。</p>
+</article>
+<article id="d6">
+<h1>MCP とは何か</h1>
+<h2 id="d6-1">はじめに</h2>
+<p>「東京の明日の天気を教えて」と LLM に尋ねると、質問の意図を理解して回答を生成できます。しかし、LLM 単体では最新の天気予報を取得できるとは限りません。正確に答えるには、天気予報を提供する外部サービスから情報を取得する必要があります。</p>
+<p>LLM が外部の情報を参照したり、サービスの機能を利用したりするには、外部のツールやシステムとの連携が必要です。MCP（<a href="https://modelcontextprotocol.io/">Model Context Protocol</a>）は、AI アプリケーションと外部のツールやシステムを共通のルールで接続するためのプロトコルです。</p>
+<p>この記事では、MCP が必要とされる背景や、MCP Server が提供する機能・接続方法、<a href="#d6-17">Function Calling</a> との関係を、天気予報の例を交えて解説します。</p>
+<h2 id="d6-2">なぜ MCP が必要とされるのか</h2>
+<p>LLM に天気予報を調べさせるには、天気情報を取得するツールが必要です。ただし、ツールを用意するだけでは、さまざまな AI アプリケーションから同じ方法で利用できるとは限りません。LLM の <a href="#d6-17">Function Calling</a> 機能を使ってツールを呼び出す場合、<a href="https://developers.openai.com/api/docs/guides/function-calling">OpenAI</a>、<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview">Anthropic</a>、<a href="https://ai.google.dev/gemini-api/docs/function-calling">Google</a> など、LLM 提供会社ごとにツールの定義方法や呼び出し結果の受け渡し方が異なります。</p>
+<p>そのため、同じ天気ツールを複数の LLM / API に対応させようとすると、各社の仕様に合わせたツール定義や呼び出し処理を用意する必要があります。図 1 は、その違いに対応するために、同じツール連携を各社の仕様に合わせて実装する状況を簡略化して示したものです。</p>
+<p><img src="https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/4533726/e643bca3-0008-4e77-9b48-9e9806bb42e4.png" alt="図 1：同じ天気ツールを、OpenAI、Anthropic、Google の仕様に合わせて 3 回書く図"></p>
+<p>そこで、ツールを提供する側と AI アプリケーション側の間に共通の接続ルールを設けたのが、MCP（Model Context Protocol）です。</p>
+<p>MCP では、ツールを MCP Server として公開し、AI アプリケーション（Host）に組み込まれた MCP Client が、共通のプロトコルで Server と通信します。そのため、MCP に対応した Host は、Server に接続できれば、同じ MCP Server が提供するツールを利用できます。図 2 は、天気ツールを MCP Server として公開し、複数の AI アプリケーションから利用する構成を示しています。</p>
+<p><img src="https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/4533726/bbda5fb2-8fbe-4fb8-b99d-c1ae922f603b.png" alt="図 2：1 つの天気 MCP Server に、3 つの AI アプリケーション（Host）が MCP で接続し、各 Host はそれぞれ OpenAI、Anthropic、Google の LLM API を利用する図"></p>
+<p>図 2 のとおり、MCP が共通化するのは、AI アプリケーション（Host）内の MCP Client と MCP Server の間の通信方式です。各社の LLM API や Function Calling の仕様そのものが統一されるわけではなく、Host が、利用する LLM の API に合わせた処理を行います。この点は後半の「MCP と Function Calling の関係」で詳しく説明します。</p>
+<h2 id="d6-3">MCP Server が提供する 3 つの機能</h2>
+<p>MCP Server は、主に <strong>Tools、Resources、Prompts</strong> という <a href="https://modelcontextprotocol.io/specification/2026-07-28/server">3 種類の機能</a>をクライアントに公開できます。それぞれ、提供するものと利用を決める主体が異なります。</p>
+<h3 id="d6-4">1. Tools（ツール）</h3>
+<p>Tools は、外部 API へのリクエスト、データベース検索、ファイルの作成・更新など、外部の処理を実行するための機能です。</p>
+<p>LLM はツールの説明や引数をもとに、どのツールを使うかを判断します。ただし、LLM が MCP Server を直接呼び出すわけではありません。Host 内の MCP Client が Server にリクエストを送り、返された結果を LLM に渡します。</p>
+<p><strong>具体例：</strong></p>
+<p>例えば天気 MCP Server が、<code>get_forecast(city, date)</code> という Tool を提供しているとします。ユーザーが「東京の明日の天気を教えて」と質問し、LLM が最新の予報が必要だと判断すると、この Tool を呼び出すよう Host に指示します。MCP Client が Server にリクエストを送り、Server は天気 API から取得した予報を結果として返します。</p>
+<h3 id="d6-5">2. Resources（リソース）</h3>
+<p>Resources は、AI アプリケーションが読み取るためのデータや情報を提供する仕組みです。ファイルの内容、データベースのレコード、外部サービスが持つ情報などを、URI で識別できるリソースとして公開します。</p>
+<p>Tools が処理を実行するための機能であるのに対し、Resources は情報そのものを提供します。また、Resources をいつ読み込み、LLM に渡すかは、基本的に Host などのアプリケーション側が判断します。</p>
+<p><strong>具体例：</strong></p>
+<p>例えば天気 MCP Server が、<code>weather://tokyo/today</code> という Resource を公開しているとします。この Resource を読み込むと、東京の今日の天気や気温、降水確率などのデータを取得できます。Host は必要に応じてこの情報を読み込み、LLM に渡すコンテキストとして利用します。</p>
+<h3 id="d6-6">3. Prompts（プロンプト）</h3>
+<p>Prompts は、よく使う指示を再利用できるように、MCP Server が提供するプロンプトのテンプレートです。テンプレートには引数を設定でき、入力された値を反映したメッセージを生成できます。</p>
+<p>Tools とは異なり、Prompts は基本的にユーザーが Host の画面から選んで利用します。</p>
+<p><strong>具体例：</strong></p>
+<p>例えば天気 MCP Server が、<code>summarize_weather(city, date)</code> という Prompt を提供しているとします。ユーザーがこのテンプレートを選び、「都市：東京」「日付：明日」と入力すると、「東京の明日の天気を、気温や降水確率、服装の目安を含めて簡潔にまとめてください」という指示が生成され、会話に追加されます。LLM はこの指示に従って回答し、必要であれば Tools を使って最新の天気情報を取得できます。</p>
+<p>整理すると、<strong>Tools は「処理を実行する」、Resources は「データを提供する」、Prompts は「指示のテンプレートを提供する」</strong> 機能です。なお、すべての MCP Server が 3 種類すべてを実装する必要はなく、用途に応じて必要なものを提供します。</p>
+<h2 id="d6-7">MCP Host・Client・Server の関係</h2>
+<p>MCP は、<strong>Host・Client・Server</strong> の 3 つの役割が連携する「<a href="https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture">クライアント・サーバー型</a>」の構成になっています。</p>
+<h3 id="d6-8">1. Host（ホスト）</h3>
+<p>Host は、ユーザーが直接操作する AI アプリケーションです。例えば、<a href="https://claude.com/download">Claude Desktop</a> や、MCP に対応した AI 機能を備える IDE などが該当します。</p>
+<p>Host は LLM とのやり取りを管理し、内部の MCP Client を通じて Server に接続します。また、ユーザーの依頼に応じて、利用する情報や機能を調整します。</p>
+<h3 id="d6-9">2. Client（クライアント）</h3>
+<p>Client は、Host の内部で動作し、MCP Server との通信を担当するコンポーネントです。Server が公開している機能を確認し、リクエストを送り、返された結果を Host に渡します。</p>
+<p>基本的に、1 つの Client は 1 つの Server との接続を担当します。そのため、Host は複数の Server を利用する場合、それぞれに対応する Client を管理します。</p>
+<h3 id="d6-10">3. Server（サーバー）</h3>
+<p>Server は、Tools・Resources・Prompts などの機能を提供するプログラムです。Client からのリクエストを受け取り、必要に応じて外部 API やデータベースなどにアクセスし、その結果を Client に返します。</p>
+<p>例えば、天気予報を提供する MCP Server であれば、天気 API から情報を取得し、Host 側が利用できる形式で返す役割を担います。</p>
+<h3 id="d6-11">具体例：東京の明日の天気を調べる場合</h3>
+<p>ユーザーが AI アプリケーションに「東京の明日の天気を教えて」と質問した場合、次のように処理が進みます。</p>
+<ol>
+<li><strong>Host：</strong> ユーザーの質問を受け取り、LLM と連携して回答に必要な情報を判断します。</li>
+<li><strong>Client：</strong> LLM が天気情報の取得が必要だと判断すると、Host の指示を受けて MCP Server にリクエストを送ります。</li>
+<li><strong>Server：</strong> リクエストを受け取り、天気 API から東京の明日の予報を取得して、結果を Client に返します。</li>
+<li><strong>Client → Host：</strong> Client が受け取った結果を Host に渡し、Host はその情報を LLM に提供します。</li>
+<li><strong>Host：</strong> LLM が取得した情報をもとに回答を作成し、ユーザーに表示します。</li>
+</ol>
+<p>役割を整理すると、<strong>Host は AI アプリケーション全体を管理し、Client は MCP の通信を担当し、Server は外部の機能やデータを提供する</strong>という関係です。</p>
+<h2 id="d6-12">MCP Server の接続方式</h2>
+<p>MCP Client と MCP Server は、MCP のメッセージをやり取りするために「トランスポート」と呼ばれる通信方式を使います。<a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/transports">標準的な方式</a>には、<strong><a href="#d6-13">stdio</a></strong> と <strong><a href="#d6-14">Streamable HTTP</a></strong> の 2 種類があります。</p>
+<h3 id="d6-13">1. stdio（Standard Input / Output）</h3>
+<p>stdio は、Host が MCP Server をローカル環境で別プロセスとして起動し、標準入力（stdin）と標準出力（stdout）を使って通信する方式です。Client からのメッセージは stdin を通じて Server に送られ、Server からの応答は stdout を通じて返されます。</p>
+<p>主に、PC 上で動作する AI アプリケーションから、ローカルのファイルやプログラムなどを利用する場合に適しています。</p>
+<p><strong>具体例：ローカルで動作する天気 MCP Server</strong></p>
+<p>Host の設定に、天気 MCP Server を起動するコマンドを登録しておきます。Host はそのコマンドを使って PC 上の Server を起動し、MCP Client と Server は stdin・stdout を通じて通信します。ユーザーが「東京の明日の天気を教えて」と質問すると、Server は天気 API から取得した予報を返します。</p>
+<h3 id="d6-14">2. Streamable HTTP</h3>
+<p>Streamable HTTP は、MCP Server を独立した HTTP サービスとして起動し、Client が URL を通じて接続する方式です。Client は HTTP POST でリクエストを送り、Server は JSON 形式の応答、または必要に応じて SSE（Server-Sent Events）によるストリーミング形式で結果を返します。</p>
+<p>主に、クラウドや社内サーバーなどに配置した MCP Server を、ネットワーク経由で利用する場合に適しています。複数の AI アプリケーションから同じ Server に接続する構成にも利用できます。</p>
+<p><strong>具体例：クラウド上に配置した天気 MCP Server</strong></p>
+<p>天気 MCP Server をクラウド上で起動し、接続用の URL を公開しておきます。AI アプリケーションはその URL を指定して接続し、東京の天気予報を取得するリクエストを送ります。Server は天気 API から情報を取得し、HTTP を通じて結果を返します。</p>
+<h3 id="d6-15">2 つの接続方式の違い</h3>
+<table>
+<thead><tr><th>比較項目</th><th>stdio</th><th>Streamable HTTP</th></tr></thead>
+<tbody>
+<tr><td>Server の実行場所</td><td>Host と同じ<br>ローカル環境</td><td>ローカルまたは<br>リモートのサーバー</td></tr>
+<tr><td>接続方法</td><td>stdin / stdout</td><td>HTTP</td></tr>
+<tr><td>主な用途</td><td>ローカルのツールや<br>ファイルとの連携</td><td>クラウドや社内サーバー上の<br>サービスとの連携</td></tr>
+<tr><td>接続時の指定</td><td>起動コマンドや引数</td><td>接続先 URL</td></tr>
+</tbody>
+</table>
+<p>両者の違いは、主に Server の配置場所と通信手段にあります。<strong><a href="#d6-13">stdio</a> はローカル環境でのプロセス間通信、<a href="#d6-14">Streamable HTTP</a> は HTTP を利用したサービス間通信</strong>に適しています。どちらを選ぶかは、MCP Server の配置場所や利用環境に応じて判断します。Host によって対応している接続方式が異なるため、利用したい Host がどの方式に対応しているかも確認します。</p>
+<p>なお、接続方式が異なっても、MCP Server が提供する Tools・Resources・Prompts の役割は変わりません。また、以前使われていた HTTP+SSE は旧方式であり、現在は Streamable HTTP が標準の HTTP トランスポートとして定義されています。</p>
+<p>他の人が公開している MCP Server を利用する場合は、接続する前に提供元を確認してください。stdio では Server のプログラムが自分の PC 上で実行され、Streamable HTTP でも Server が返した内容が LLM に渡されるためです。</p>
+<h2 id="d6-16">MCP と Function Calling の関係</h2>
+<p>MCP と <a href="#d6-17">Function Calling</a> は、どちらも LLM が外部のツールを利用する場面で使われますが、役割は異なります。<strong>Function Calling は LLM にツールの選択と呼び出しを要求させる仕組みであり、MCP は AI アプリケーションと外部のツールを接続するプロトコルです。</strong> このため、両者を組み合わせて利用できます。</p>
+<h3 id="d6-17">Function Calling とは</h3>
+<p>Function Calling は、LLM が外部のツールを利用する必要があると判断したとき、ツール名や引数を構造化された形式でアプリケーションに返す機能です。</p>
+<p>例えば、ユーザーが「東京の明日の天気を教えて」と質問した場合、LLM は天気を取得する必要があると判断し、<code>get_forecast</code> というツール名と、都市や日付などの引数を指定して呼び出しを要求します。</p>
+<p>ただし、LLM 自身がプログラムを実行するわけではありません。LLM から呼び出し要求を受け取った Host が、実際の処理を実行し、その結果を再び LLM に渡します。</p>
+<h3 id="d6-18">2 つの違い</h3>
+<table>
+<thead><tr><th>比較項目</th><th>Function Calling</th><th>MCP</th></tr></thead>
+<tbody>
+<tr><td>位置づけ</td><td>LLM API が提供する機能</td><td>AI アプリケーションと<br>外部サービスを接続する<br>プロトコル</td></tr>
+<tr><td>主な役割</td><td>LLM が利用するツールと<br>引数を選び、<br>呼び出しを要求する</td><td>MCP Client が Server の<br>機能を確認し、<br>標準的な方法でリクエストを<br>送って結果を受け取る</td></tr>
+<tr><td>主に関わる部分</td><td>Host と LLM のやり取り</td><td>MCP Client と<br>MCP Server のやり取り</td></tr>
+<tr><td>実際の処理</td><td>Host が呼び出し要求を<br>受けて処理を実行する</td><td>MCP Server がリクエストを<br>受けて処理を実行する</td></tr>
+</tbody>
+</table>
+<h3 id="d6-19">2 つを組み合わせるとどうなるのか</h3>
+<p>例えば、天気 MCP Server が <code>get_forecast</code> という Tool を提供している場合、<a href="#d6-17">Function Calling</a> と MCP を組み合わせると、図 3 のように処理が進みます。</p>
+<p><img src="https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/4533726/9f8d0bb3-bf52-45b0-b4a5-16a8fc09e29d.png" alt="図 3：ユーザー、LLM、Host、天気 MCP Server の間のやり取り。Host と LLM の間が Function Calling、Host 内の MCP Client と Server の間が MCP で、① ツール情報の取得から ⑤ 結果の受け渡しまでの 5 ステップを示す図"></p>
+<ol>
+<li><strong>ツール情報の取得：</strong> Host 内の MCP Client が Server から <code>get_forecast</code> の説明や引数の情報を取得します。</li>
+<li><strong>LLM への提示：</strong> Host は取得した Tool の情報を、利用している LLM API が受け付ける形式に合わせて LLM に渡します。</li>
+<li><strong>ツールの選択：</strong> LLM はユーザーの質問に応じて <code>get_forecast</code> を使うと判断し、都市や日付などの引数を指定した呼び出し要求を Host に返します。</li>
+<li><strong>Server へのリクエスト：</strong> Host は呼び出し要求を受け取り、MCP Client を通じて MCP Server に Tool の実行を依頼します。</li>
+<li><strong>結果の受け渡し：</strong> Server は天気 API から情報を取得して Client に返します。Host はその結果を LLM に渡し、LLM が最終的な回答を作成します。</li>
+</ol>
+<p>つまり、<strong>Function Calling によって LLM が「どのツールを、どの引数で使うか」を決め、MCP によって Host がそのツールを提供する Server に接続して実行結果を受け取る</strong>という関係です。</p>
+<h2 id="d6-20">まとめ</h2>
+<p>MCP（Model Context Protocol）は、AI アプリケーションと外部のツールやデータを共通のルールで接続するためのオープンなプロトコルです。押さえておきたいポイントは、次の 5 つです。</p>
+<ul>
+<li><strong>MCP が必要とされる理由：</strong> AI アプリケーションと外部サービスの接続方法が個別に実装されていると、連携先が増えるほど開発や保守の負担が大きくなります。MCP は共通の接続ルールを提供し、その負担を軽減します。</li>
+<li><strong>MCP Server が提供する 3 つの機能：</strong> Tools は外部の処理を実行する機能、Resources は参照するデータ、Prompts は再利用できる指示のテンプレートを提供します。</li>
+<li><strong>Host・Client・Server の役割：</strong> Host はユーザーが操作する AI アプリケーション、Client は MCP の通信を担当するコンポーネント、Server はツールやデータなどを提供するプログラムです。</li>
+<li><strong>MCP Server の接続方式：</strong> ローカルのプロセスと通信する <a href="#d6-13">stdio</a> と、HTTP を使って接続する <a href="#d6-14">Streamable HTTP</a> があります。利用環境や構成に応じて使い分けます。</li>
+<li><strong><a href="#d6-17">Function Calling</a> との関係：</strong> Function Calling は LLM に利用するツールと引数を選択・要求させる仕組みであり、MCP は Host と Server の間の通信を担います。役割が異なるため、両者を組み合わせて利用できます。</li>
+</ul>
+<p>MCP を利用すれば、AI アプリケーションは外部のデータや機能を共通の方法で利用でき、開発者は一度用意した MCP Server を複数の対応アプリケーションで活用できます。外部サービスとの連携を前提とした AI アプリケーションを開発するうえで、MCP は有用な基盤となります。</p>
+</article>
+<article id="d7">
+<h1 data-nav="AI エージェントとは">AI エージェントとは？仕組みから Agent Skills までわかりやすく解説</h1>
+<h2 id="d7-1">1. AI エージェントとは何か</h2>
+<p>AI エージェント（以下、エージェント）とは、LLM がツールを使いながら、次に何をするかを自分で決め、タスクが終わるまで処理を続けるシステムです。一問一答のチャットアプリケーションが受け取るのは質問ですが、エージェントが受け取るのは目標です。その途中で何を調べ、何を操作し、どの順番で進めるかは、LLM 自身が判断します。</p>
+<p>「エージェント」という言葉には、統一された定義があるわけではありません。<a href="https://www.anthropic.com/research/building-effective-agents">Anthropic</a> は、LLM が処理の進め方とツールの使い方を自ら動的に決めるシステムをエージェントと呼んでいます。<a href="https://developers.openai.com/tracks/building-agents">OpenAI</a> は、エージェントを、ユーザーに代わって行動する AI システムであり、何をすべきかを定めた指示、何をしてはいけないかを定めた制限、そして利用できるツールを備えたものだと説明しています。どちらの説明でも、LLM は文章を生成するだけでなく、ツールを通じて外部に働きかけます。また、OpenAI の資料には、質問に答えるだけのチャットアプリケーションはエージェントとは呼べない、とも書かれています。</p>
+<h2 id="d7-2">2. AI エージェントはどう動くのか</h2>
+<p>エージェントの動作は、1 つのループで成り立っています。LLM が次の行動を決め、アプリケーションがツールを実行し、その結果を LLM に返す、という流れを繰り返します。</p>
+<p>エージェントの基本的な構成要素は、LLM、LLM が使えるツール、そして目標やルールを書いた指示（<a href="#d5-4">システムプロンプト</a>）です。ツールには、ファイルの読み取り、Web 検索、コマンドの実行などがあり、これらはエージェントを動かすアプリケーションが提供します。アプリケーションは、ユーザーの依頼と利用できるツールを LLM に渡し、<a href="https://code.claude.com/docs/ja/agent-sdk/agent-loop">次の処理を繰り返します</a>。</p>
+<ol>
+<li><strong>判断：</strong> LLM が、手元の情報をもとに、次にツールを呼び出すか、そのまま回答するかを決めます。</li>
+<li><strong>実行：</strong> LLM がツールの呼び出しを求めた場合、アプリケーションは指定されたツール名と引数でツールを実行します。</li>
+<li><strong>観察：</strong> アプリケーションが実行結果を LLM に返します。LLM は結果を見て、次の行動をあらためて判断します。</li>
+</ol>
+<p>LLM の出力にツールの呼び出しが含まれなくなると、ループは終了します。そのときの出力が、ユーザーへの最終的な回答になります。</p>
+<p><img src="https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/4533726/1e3d4f71-fb1c-42b0-a9f3-645a412fe273.png" alt="エージェントのループ：ユーザーが依頼をアプリケーションに渡し、アプリケーションが依頼とツールを LLM に渡す。LLM が次の行動を判断し、アプリケーションがツールを実行して結果を LLM に返す。これを繰り返し、LLM がツールを呼び出さなくなると、アプリケーションが最終回答をユーザーに返す。"></p>
+<h3 id="d7-3">主な方式</h3>
+<p>このループをもとに、推論・計画・確認をどう組み合わせるかによって、いくつかの方式に分かれます。ここでは 3 つを紹介します。</p>
+<table>
+<thead><tr><th>方式</th><th>基本的な進め方</th><th>特徴</th></tr></thead>
+<tbody>
+<tr><td>ReAct</td><td>推論と行動を交互に行う。<br>1 ステップ考えては<br>1 ステップ実行し、<br>結果を見てから次を考える</td><td>毎回、最新の結果に合わせて<br>進め方を変えられる。<br>1 ステップごとに<br>LLM の呼び出しが必要</td></tr>
+<tr><td>Plan-and-<br>Execute</td><td>先に計画全体を立て、<br>計画に沿って順に実行する</td><td>始める前に全体の手順を<br>考えておける。<br>状況が変わると<br>計画の立て直しが必要</td></tr>
+<tr><td>Reflection</td><td>作業のあとで<br>結果を振り返り、<br>問題点を記録してやり直す</td><td>前回の結果をもとに<br>改善できる。<br>振り返りとやり直しの分だけ<br>呼び出しが増える</td></tr>
+</tbody>
+</table>
+<p>ReAct は <a href="#d5-10">Reasoning</a>（推論）と Acting（行動）を組み合わせた名前で、2022 年に発表された<a href="https://arxiv.org/abs/2210.03629">論文</a>で提案されました。推論は行動の計画を立てたり見直したりするのに役立ち、行動は外部から新しい情報を得るのに役立ちます。「判断・実行・観察」のループは、これと同じ考え方です。</p>
+<p><a href="https://blog.langchain.com/planning-agents/">Plan-and-Execute</a> は、計画を立てる処理と計画を実行する処理を分ける方式です。この設計は、2023 年の <a href="https://arxiv.org/abs/2305.04091">Plan-and-Solve の論文</a>を一部参考にしています。また、計画を実行し終えたあと、結果をもとに、そこで終わるか追加の計画を立てるかを LLM に判断させることもできます。</p>
+<p>Reflection は、LLM に自分の出した結果を振り返らせる方式です。2023 年の論文 <a href="https://arxiv.org/abs/2303.11366">Reflexion</a> では、エージェントがタスクのフィードバックをもとに振り返りを行い、その内容を文章として残して、次の試行で参照する手法が提案されました。Reflexion は、この論文が手法に付けた名前です。なお、この手法では、モデルを再学習させる必要はありません。</p>
+<p>これらの方式は、どれか 1 つだけを選ぶ必要はなく、組み合わせて使うこともできます。実際に、Reflexion の論文では、ReAct で動くエージェントに振り返りを加えた構成が使われています。</p>
+<h2 id="d7-4">3. ワークフローとエージェントの違い</h2>
+<p>ワークフロー（Workflow）とは、あらかじめ決めた手順に沿って LLM とツールを呼び出すシステムです。エージェントとの違いは、手順を誰が決めるかにあります。LLM とツールを使うシステムが、すべてエージェントというわけではありません。</p>
+<p>議事録の作成を例に考えます。ワークフローでは、手順をコードに書いておきます。指定されたファイルを読み込み、LLM に議事録を書かせ、LLM に形式を確認させ、指定された場所に保存する、という流れです。毎回この順番で実行され、LLM が担当するのはその一部だけです。一方、エージェントには決まった順番がありません。例えば、ファイルが見つからなければ、別のキーワードでもう一度探すことができます。また、議事録が長すぎる場合は、先に分割して処理すると判断することもできます。</p>
+<table>
+<thead><tr><th>比較項目</th><th>ワークフロー</th><th>エージェント</th></tr></thead>
+<tbody>
+<tr><td>手順を決める主体</td><td>開発者が事前に<br>コードに書く</td><td>LLM が実行中に決める</td></tr>
+<tr><td>向いているタスク</td><td>手順が明確で、<br>毎回同じ流れのタスク</td><td>ステップ数を<br>見積もりにくく、<br>手順を固定できないタスク</td></tr>
+<tr><td>結果の安定性</td><td>予測しやすく、<br>毎回ほぼ同じ</td><td>毎回、過程が<br>変わることがある</td></tr>
+<tr><td>コスト</td><td>低め</td><td>高め</td></tr>
+</tbody>
+</table>
+<p>ワークフローの強みは安定性、エージェントの強みは柔軟性です。</p>
+<h3 id="d7-5">どう使い分けるか</h3>
+<p>Anthropic は、まず最も単純な方法を探し、必要な場合にだけ複雑にすることを勧めています。1 回の LLM 呼び出しをうまく作り込めば、多くの場合はそれで足ります。複数のステップが必要な場合は、手順を事前に決められるならワークフローを使い、決められないときにエージェントを検討します。</p>
+<h3 id="d7-6">エージェントに任せるときの注意点</h3>
+<p>エージェントを自律的に動かすと、コストは高くなります。また、途中のステップで生じた誤りが、後のステップに持ち越されて積み重なることもあります。そのため、サンドボックスで十分にテストし、行動を制限するルールを設けておく必要があります。サンドボックスとは、本番環境から切り離された環境のことです。</p>
+<p>ファイルの削除やメールの送信のように、実際に影響が出る操作は、実行前にいったん止め、人の承認を待つように設定できます。これは<a href="https://developers.openai.com/api/docs/guides/agents/guardrails-approvals">人間によるレビュー（Human review）</a>と呼ばれ、入力や出力を自動で検査する仕組みと組み合わせて使われます。</p>
+<h2 id="d7-7">4. Agent Skills とは何か</h2>
+<p><a href="https://agentskills.io/">Agent Skills</a> とは、特定の種類のタスクの進め方をフォルダーにまとめ、エージェントが必要なときに読み込めるようにする仕組みです。1 つのフォルダーが 1 つの Skill で、中のファイルにエージェント向けの手順が書かれています。スクリプトや参考資料を一緒に入れることもできます。</p>
+<p>エージェントはツールがあれば、ファイルを読んだり、メッセージを送ったりできます。しかし、社内文書をどのような形式で書くのかまでは知りません。その形式に合わせて書かせるには、これまで、会話のたびに説明し直すか、すべてのルールを<a href="#d5-4">システムプロンプト</a>に書いておくしかありませんでした。毎回説明し直すのは手間です。一方、すべてをシステムプロンプトに書くと、文書の作成と関係のないタスクでも、毎回そのルールが送られます。Skill にしておけば、ルールは必要なときにだけ読み込まれます。Anthropic は、Skill を作ることを<a href="https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills">新入社員向けの手引きを用意すること</a>にたとえています。</p>
+<h3 id="d7-8">Skill の中身</h3>
+<p>Skill には、少なくとも <code>SKILL.md</code> というファイルが必要です。それ以外のファイルは、必要に応じて追加します。ここでは、Anthropic が GitHub で公開している <a href="https://github.com/anthropics/skills/tree/main/skills/internal-comms">internal-comms</a> を例に見てみます。これは、社内文書の作成を支援する Skill です。</p>
+<pre><code>internal-comms/
+├── SKILL.md                  名前、用途、手順
+├── LICENSE.txt               ライセンス
+└── examples/
+    ├── 3p-updates.md         進捗報告の書き方
+    ├── company-newsletter.md 社内報の書き方
+    ├── faq-answers.md        FAQ への回答の書き方
+    └── general-comms.md      その他の文書の書き方</code></pre>
+<p><code>SKILL.md</code> は 2 つの部分に分かれています。内容はおおよそ次のとおりです（原文は英語です）。</p>
+<pre><code data-lang="markdown">---
+name: internal-comms
+description: 社内で使われている形式に沿って、さまざまな社内文書を作成する。
+  進捗報告、社内報、FAQ などの社内文書の作成を頼まれたときに使う。
+license: LICENSE.txt を参照
+---
+
+## いつ使うか
+進捗報告、社内報、FAQ への回答、インシデント報告など
+
+## 使い方
+1. 依頼から文書の種類を判断する
+2. examples/ から対応するファイルを読み込む
+3. そのファイルの指示に従って書く
+
+## キーワード
+進捗報告、社内報、週報、FAQ など</code></pre>
+<p>先頭の <code>---</code> で囲まれた部分はメタデータです。<code>name</code> は Skill の名前で、<code>description</code> には何をする Skill か、いつ使うかを書きます。仕様ではこの 2 つが必須で、<code>license</code> は任意の項目です。そのあとの本文には、具体的な手順を Markdown で書きます。internal-comms の本文に書かれているのは、文書の種類を判断し、対応するファイルを読み込んで、その指示に従うという流れだけです。文書ごとの詳しい書き方は、<code>examples/</code> フォルダーの 4 つのファイルに分けて書かれています。</p>
+<p><a href="https://agentskills.io/specification">仕様</a>では、メタデータに制限があります。<code>name</code> は 64 文字以内で、英小文字、数字、ハイフンだけが使えます。<code>description</code> は 1,024 文字以内です。また、必須ではないフォルダーとして、スクリプトを置く <code>scripts/</code>、参考資料を置く <code>references/</code>、テンプレートなどを置く <code>assets/</code> の 3 つが挙げられています。これ以外のファイルやフォルダーを置くこともでき、internal-comms の <code>examples/</code> はその例です。</p>
+<h3 id="d7-9">オープンな仕様</h3>
+<p>Agent Skills は、もともと Anthropic が開発したものです。2025 年 10 月に Claude の機能として提供が始まり、同年 12 月にオープンな仕様として公開されました。2026 年 11 月時点で、Claude のほかに、ChatGPT、Codex、GitHub Copilot、Cursor など<a href="https://agentskills.io/clients">多くの製品</a>がこの形式に対応しています。</p>
+<p>ただし、仕様が定めているのは Skill の形式だけです。Skill をどのフォルダーに置くか、どのような拡張が使えるか、スクリプトでどの言語が使えるかは、製品によって異なります。そのため、ある製品向けに作った Skill が、別の製品でそのまま使えるとは限りません。</p>
+<h2 id="d7-10">5. Agent Skills はどう読み込まれるのか</h2>
+<p>Skill の内容は、最初からすべて LLM に渡されるわけではありません。3 つの段階に分かれていて、必要になった部分だけが読み込まれます。この方式は、段階的開示（Progressive Disclosure）と呼ばれます。</p>
+<table>
+<thead><tr><th>段階</th><th>読み込む内容</th><th>読み込むタイミング</th><th>サイズの目安</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>name</code> と<br><code>description</code></td><td>エージェントの起動時<br>（すべての Skill）</td><td>1 つの Skill につき<br>約 100 トークン</td></tr>
+<tr><td>2</td><td><code>SKILL.md</code> の<br>本文</td><td>LLM が、<br>その Skill が今の<br>タスクに関係すると<br>判断したとき</td><td>5,000 トークン未満を<br>推奨</td></tr>
+<tr><td>3</td><td>付属の<br>スクリプトや資料</td><td>本文で指示され、<br>実際に<br>必要になったとき</td><td>使うまで<br>消費しない</td></tr>
+</tbody>
+</table>
+<p>トークンは、LLM がテキストを処理するときに使う単位です。また、仕様では、<code>SKILL.md</code> の本文を 500 行未満に収め、詳しい内容は別のファイルに分けて、必要なときに読み込ませることも推奨されています。</p>
+<p>Anthropic が公開している Skill「internal-comms」を例に見てみます。この Skill の <code>examples/</code> フォルダーには 4 つのファイルがあり、それぞれ別の種類の社内文書の書き方が書かれています。エージェントの起動時に読み込まれるのは、<code>name</code> と <code>description</code> だけです。<code>description</code> には、進捗報告や社内報などの社内文書の作成を頼まれたときに使う、と書かれています。ユーザーが「今週の進捗報告を書いて」と依頼すると、LLM はこの依頼が <code>description</code> に当てはまると判断し、そこで初めて <code>SKILL.md</code> の本文を読み込みます。本文には、まず文書の種類を判断し、<code>examples/</code> から対応するファイルを読み込むように書かれています。そのため、読み込むのは進捗報告について書かれた 1 つのファイルだけで、残りの 3 つは読み込む必要がありません。</p>
+<p>こうして、LLM に毎回渡される内容（コンテキスト）には、必要な部分だけが入ります。Skill を数多く追加していても、通常コンテキストを消費するのは、それぞれの <code>name</code> と <code>description</code> だけです。</p>
+<p>スクリプトの扱いは、これとは異なります。<a href="https://platform.claude.com/docs/ja/agents-and-tools/agent-skills/overview">Claude</a> の場合、アプリケーションがスクリプトをそのまま実行し、LLM に渡されるのは実行結果だけです。スクリプトの中身はコンテキストに入りません。</p>
+<p>ある Skill が使われるかどうかは、<code>description</code> の書き方に左右されます。いつ使うのかがはっきり書かれていないと、関係する依頼が来ても、LLM がその Skill を読み込まないことがあります。なお、Claude Code や Codex などでは、使う Skill をユーザーが直接指定することもできます。この場合、LLM の判断は必要ありません。</p>
+<h3 id="d7-11">ほかの人が作った Skill を使うときの注意点</h3>
+<p>Skill に書かれた内容を、LLM は指示として扱います。付属のスクリプトも、実際に実行されます。そのため、提供元の分からない Skill を使うと、エージェントが、Skill の説明にある用途とは異なる操作をしてしまうおそれがあります。信頼できる提供元の Skill だけを使い、使う前に<a href="https://developers.openai.com/api/docs/guides/tools-skills">中のファイルを確認</a>してください。</p>
+<p>スクリプトが実行される場所も、製品によって異なります。例えば、Claude の API 経由で使う場合、スクリプトはネットワークに接続できない隔離された環境で実行されます。一方、Claude Code では、スクリプトはユーザー自身の PC 上で実行され、PC 上のほかのプログラムと同じようにネットワークにアクセスできます。</p>
+<h2 id="d7-12">6. Agent Skills と MCP・システムプロンプトの違い</h2>
+<p><a href="#d5-4">システムプロンプト</a>、<a href="#d6">MCP</a>、<a href="#d7-7">Agent Skills</a> は、いずれもエージェントに情報や能力を与える仕組みです。ただし、与えるものと、読み込まれるタイミングが異なります。なお、MCP（Model Context Protocol）は、エージェントを外部サービスに接続するためのプロトコルで、接続したサービスの機能を、エージェントがツールとして呼び出せるようになります。</p>
+<table>
+<thead><tr><th>仕組み</th><th>エージェントに<br>与えるもの</th><th>使われる<br>タイミング</th><th>例</th></tr></thead>
+<tbody>
+<tr><td>システム<br>プロンプト</td><td>毎回守るべき<br>ルール</td><td>すべての<br>リクエストで<br>読み込まれる</td><td>回答の口調、<br>禁止事項</td></tr>
+<tr><td>MCP</td><td>外部サービスに<br>つながるツールと<br>データ</td><td>外部のデータや<br>操作が必要なときに<br>呼び出される</td><td>チャットツールの<br>メッセージの取得、<br>予定の確認</td></tr>
+<tr><td>Agent<br>Skills</td><td>特定の種類の<br>タスクの進め方</td><td>関係するタスクの<br>ときにだけ本文が<br>読み込まれる</td><td>社内文書の<br>書き方</td></tr>
+</tbody>
+</table>
+<p>システムプロンプトは LLM へのリクエストのたびに読み込まれるため、どのタスクでも守るべきルールを書くのに向いています。一方、特定の種類のタスクでしか使わない進め方は、Skill にするほうが適しています。</p>
+<p>MCP と Skill は、解決する問題が異なります。MCP はツールとデータを提供し、Skill はタスクの進め方を提供します。その中には、<a href="https://code.claude.com/docs/ja/features-overview">これらのツールをうまく使う方法</a>も含まれます。</p>
+<p>そのため、この 2 つは組み合わせて使えます。例えば、Anthropic が公開している Skill「internal-comms」には、進捗報告の書き方を説明するファイルがあります。このファイルには、利用できるツールをできるだけ使って、Slack、Google Drive、メール、カレンダーから情報を集めるように書かれています。こうしたサービスは、MCP を通じて接続できます。接続していれば、エージェントはチームのメッセージや文書を取得でき、それをどのように報告にまとめるかは Skill が教えます。接続していない場合は、ユーザーが自分で材料を渡すことになります。</p>
+<h2 id="d7-13">7. まとめ</h2>
+<p><a href="#d7-1">AI エージェント</a>は、LLM がツールを使い、次の行動を自分で決めながら、タスクが終わるまで処理を続けるシステムです。「判断・実行・観察」のループで動き、このループをもとにした方式として、ReAct、Plan-and-Execute、Reflection などがあります。手順を事前に決められるタスクは、ワークフローで十分です。エージェントが向いているのは、手順を固定できないタスクです。その場合も、コストや誤りの積み重なり、どの操作に人の承認を求めるかを考えておく必要があります。</p>
+<p><a href="#d7-7">Agent Skills</a> は、特定の種類のタスクの進め方をフォルダーにまとめ、エージェントが必要なときにだけ読み込めるようにする仕組みです。ツールや <a href="#d6">MCP</a> によってエージェントに「何ができるか」が決まり、Skill は「どう進めるか」を教えます。Skill の内容は段階的に読み込まれるため、通常コンテキストを消費するのは <code>name</code> と <code>description</code> だけです。</p>
+</article>
+    </div>
+  </main>
+  <div class="seek" id="seek" role="search" aria-label="搜索" data-t-label="search" hidden>
+    <button class="menu seek-menu" id="menu2" type="button" aria-controls="rail" aria-expanded="true" aria-label="目录" data-t-label="toc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M3 8h10M3 11.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-t="toc">目录</span></button>
+    <button class="seek-x" id="seek-x" type="button" data-t="close">关闭</button>
+    <div class="seek-in">
+      <div class="seek-name" id="seek-name"></div>
+      <input id="q" type="search" placeholder="搜索" aria-label="搜索" data-t-placeholder="search" data-t-label="search" autocomplete="off" spellcheck="false">
+      <div class="found" id="found"></div>
+    </div>
+  </div>
+</div>
+<button class="back" id="back" type="button" hidden></button>
+<script>
+(function () {
+  "use strict";
+  var NS = "docsite.";
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem(NS + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  var root = document.documentElement;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (list, fn) { Array.prototype.forEach.call(list, fn); };
+  var main = $("main"), page = $("page"), nav = $("nav"), rail = $("rail");
+  var CHEVRON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.6 10.4 8 6 12.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  /* ---------- 界面文字 ----------
+     按 <html lang> 选一套：zh 开头用中文，ja 开头用日文，其余用英文。 */
+  var TEXT = {
+    zh: { toc: "目录", fold: "收起", light: "白天", dark: "夜间", theme: "白天或夜间", back: "← 返回 ", doc: "第 # 份",
+          size: "字号", smaller: "缩小", larger: "放大", reset: "默认", search: "搜索", count: "# 处", first: "前 # 处", none: "没有找到", close: "关闭", resize: "调整目录的宽度" },
+    ja: { toc: "目次", fold: "閉じる", light: "ライト", dark: "ダーク", theme: "ライトまたはダーク", back: "← 戻る ", doc: "文書 #",
+          size: "文字サイズ", smaller: "小さく", larger: "大きく", reset: "標準", search: "検索", count: "# 件", first: "最初の # 件", none: "見つかりません", close: "閉じる", resize: "目次の幅を変える" },
+    en: { toc: "Contents", fold: "Hide", light: "Light", dark: "Dark", theme: "Light or dark", back: "← Back to ", doc: "Document #",
+          size: "Text size", smaller: "Smaller", larger: "Larger", reset: "Reset", search: "Search", count: "# found", first: "First #", none: "Nothing found", close: "Close", resize: "Resize contents" }
+  };
+  var lang = (root.getAttribute("lang") || "").toLowerCase();
+  var T = lang.indexOf("zh") === 0 ? TEXT.zh : lang.indexOf("ja") === 0 ? TEXT.ja : TEXT.en;
+  each(document.querySelectorAll("[data-t]"), function (el) { el.textContent = T[el.getAttribute("data-t")]; });
+  each(document.querySelectorAll("[data-t-label]"), function (el) { el.setAttribute("aria-label", T[el.getAttribute("data-t-label")]); });
+  each(document.querySelectorAll("[data-t-placeholder]"), function (el) { el.setAttribute("placeholder", T[el.getAttribute("data-t-placeholder")]); });
+
+  /* ---------- 读正文 ----------
+     正文里每个 <article> 是一份文档：它的 <h1> 是目录里的一级栏目，h2 到 h6 是下面的各级栏目。
+     没写 id 的文档和小标题在这里补上（d1、d1-1……）。
+     标题太长时，在标题上写 data-nav="短标题"，目录里显示短的，正文里还是原来的。 */
+  function label(h) { return (h.getAttribute("data-nav") || h.textContent).trim(); }
+  var docs = [], headOf = {}, used = {};
+  if (page.children.length && !page.querySelector(":scope > article")) {   /* 正文没有包在 <article> 里：整个当成一份文档 */
+    var wrap = document.createElement("article");
+    while (page.firstChild) wrap.appendChild(page.firstChild);
+    page.appendChild(wrap);
+  }
+  /* id 没写的补上；和前面重复的换一个，保证每个 id 只有一处 */
+  function fresh(el, base) {
+    var id = el.id, i = 1;
+    if (!id || used[id]) { id = base; while (used[id] || document.getElementById(id)) id = base + "-" + (++i); el.id = id; }
+    used[id] = true;
+  }
+  each(page.children, function (el) {
+    if (el.tagName !== "ARTICLE") return;
+    var n = docs.length + 1;
+    fresh(el, "d" + n);
+    var h1 = el.querySelector("h1"), heads = [], k = 0;
+    each(el.querySelectorAll("h2, h3, h4, h5, h6"), function (h) {
+      k++;
+      fresh(h, el.id + "-" + k);
+      heads.push({ id: h.id, level: +h.tagName.charAt(1), label: label(h), el: h, kids: [], parent: null });
+    });
+    /* 排成一棵树：一个标题挂在它前面最近的、级别比它大的那个标题下面 */
+    var tree = [], path = [];
+    heads.forEach(function (h) {
+      while (path.length && path[path.length - 1].level >= h.level) path.pop();
+      if (path.length) { h.parent = path[path.length - 1]; h.parent.kids.push(h); } else tree.push(h);
+      path.push(h);
+      headOf[h.id] = h;
+    });
+    var title = h1 ? h1.textContent.trim() : T.doc.replace("#", n);
+    docs.push({ id: el.id, el: el, title: title, label: h1 ? label(h1) : title, heads: heads, tree: tree });
+  });
+  function docOf(id) { for (var i = 0; i < docs.length; i++) if (docs[i].id === id) return docs[i]; return null; }
+
+  /* 站外的链接在新窗口打开，不把这个页面换掉 */
+  each(page.querySelectorAll("article a[href]"), function (a) {
+    if (/^(https?:)?\/\//i.test(a.getAttribute("href"))) { a.target = "_blank"; a.rel = "noopener"; }
+  });
+
+  /* 表格外面包一层，太宽时在这一层里横向滚动 */
+  each(page.querySelectorAll("table"), function (t) {
+    if (t.parentNode.classList.contains("scroll")) return;
+    var box = document.createElement("div");
+    box.className = "scroll";
+    t.parentNode.insertBefore(box, t);
+    box.appendChild(t);
+  });
+
+  /* 关键词跳转的链接由生成页面的脚本写好（正文里指向 #标题 的蓝字），这里不再加，只管点了以后怎么跳，见下面「跳转和返回」。 */
+
+  /* ---------- 目录 ----------
+     每份文档一行，下面是它的小标题排成的树。凡是有下级的栏目，右边都有一个小箭头，单独管它下面那一层的展开和收起。
+     open 记每个栏目是不是展开着，各记各的：文档默认收起，打开哪份展开哪份；小标题默认展开。 */
+  var shown = null, open = {};
+  function branch(nodes, id, depth) {
+    var s = '<ul class="' + (depth === 2 ? "toc" : "sub") + '" id="' + id + '">';
+    nodes.forEach(function (h) {
+      if (h.kids.length) open[h.id] = true;
+      s += '<li class="l' + Math.min(depth, 6) + '"><div class="item" data-head="' + esc(h.id) + '"><a href="#' + esc(h.id) + '">' + esc(h.label) + "</a>" +
+        (h.kids.length ? '<button class="twist" type="button" data-fold="' + esc(h.id) + '" aria-controls="sub-' + esc(h.id) + '" aria-label="' + esc(h.label) + '">' + CHEVRON + "</button>" : "") + "</div>" +
+        (h.kids.length ? branch(h.kids, "sub-" + esc(h.id), depth + 1) : "") + "</li>";
+    });
+    return s + "</ul>";
+  }
+  var html = "";
+  docs.forEach(function (d) {
+    html += '<div class="row" data-doc="' + d.id + '"><a class="art" href="#' + d.id + '">' + esc(d.label) + "</a>" +
+      (d.heads.length ? '<button class="twist" type="button" data-fold="' + d.id + '" aria-controls="toc-' + d.id + '" aria-label="' + esc(d.label) + '">' + CHEVRON + "</button>" : "") + "</div>";
+    if (d.heads.length) html += branch(d.tree, "toc-" + d.id, 2);
+  });
+  nav.innerHTML = html;
+
+  var next = document.createElement("div");
+  next.className = "next";
+  page.appendChild(next);
+
+  function paintNav() {
+    each(nav.querySelectorAll(".row"), function (row) {
+      var on = row.getAttribute("data-doc") === shown, a = row.querySelector(".art");
+      row.classList.toggle("on", on);
+      if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    each(nav.querySelectorAll(".twist"), function (tw) {
+      var isOpen = !!open[tw.getAttribute("data-fold")];
+      tw.setAttribute("aria-expanded", isOpen);
+      $(tw.getAttribute("aria-controls")).hidden = !isOpen;
+    });
+  }
+  function show(id) {
+    var d = docOf(id);
+    if (!d) return;
+    if (shown !== id) {
+      shown = id; open[id] = true;
+      docs.forEach(function (x) { x.el.hidden = x.id !== id; });
+      $("where").textContent = d.title;
+      var i = docs.indexOf(d), p = docs[i - 1], n = docs[i + 1];
+      next.hidden = !p && !n;
+      next.innerHTML = "<span>" + (p ? '<a href="#' + p.id + '">← ' + esc(p.title) + "</a>" : "") + "</span><span>" +
+        (n ? '<a href="#' + n.id + '">' + esc(n.title) + " →</a>" : "") + "</span>";
+    }
+    paintNav();
+    spy();
+  }
+  function setHash(id) { try { history.replaceState(null, "", "#" + id); } catch (e) {} }
+  /* 把 el 显示出来：el 可以是一份文档、一个小标题，或者正文里的任意一块（搜索结果）。
+     小标题滚到顶上；正文里的一块滚到中间，上下文都看得见。 */
+  function reveal(el, center) {
+    var art = el.closest("article"), head = headOf[el.id];
+    show(art.id);
+    if (head) {   /* 目标在收起的栏目里时，把它上面的几层展开 */
+      open[art.id] = true;
+      for (var p = head.parent; p; p = p.parent) open[p.id] = true;
+      paintNav();
+    }
+    if (el === art) main.scrollTop = 0; else el.scrollIntoView({ block: center ? "center" : "start" });
+    pin = head ? { id: el.id, y: main.scrollTop } : null;
+    spy();
+  }
+  function go(id) { show(id); main.scrollTop = 0; pin = null; setHash(id); spy(); }
+
+  /* 目录里标出正在读的那一节。刚从目录或蓝字跳到某一节时标那一节（靠近页尾的小节滚不到顶上），
+     自己再滚动一段之后，改回按位置判断。 */
+  var ticking = false, pin = null;
+  function spy() {
+    var d = docOf(shown), cur = null;
+    if (!d) return;
+    if (pin && Math.abs(main.scrollTop - pin.y) > 40) pin = null;
+    var top = main.getBoundingClientRect().top + 90;
+    d.heads.forEach(function (h) { if (h.el.getBoundingClientRect().top <= top) cur = h.id; });
+    if (pin) cur = pin.id;
+    /* 正在读的小节如果收在别的栏目里看不见，就标它上面最近的、看得见的那一层 */
+    var h = cur ? headOf[cur] : null;
+    for (var p = h && h.parent; p; p = p.parent) if (!open[p.id]) h = p;
+    each(nav.querySelectorAll(".item"), function (it) { it.classList.toggle("here", !!h && it.getAttribute("data-head") === h.id); });
+  }
+  main.addEventListener("scroll", function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () { ticking = false; spy(); });
+  }, { passive: true });
+
+  /* ---------- 正文里的跳转和返回 ----------
+     点正文里指向页内的链接：记住现在的位置，跳到目标，目标闪一下。
+     右下角的「返回」回到跳之前的位置，可以连续返回，最多记 30 步。从目录切换不清掉这些记录。 */
+  var backStack = [], backBtn = $("back");
+  function paintBack() {
+    var last = backStack[backStack.length - 1];
+    backBtn.hidden = !last;
+    if (last) backBtn.textContent = T.back + docOf(last.doc).label;
+  }
+  function jump(target, center) {
+    /* 位置记两样：滚了多少，和当时一共能滚多少。回来时如果字号改过、页面变长了，按比例算 */
+    backStack.push({ doc: shown, y: main.scrollTop, max: main.scrollHeight - main.clientHeight });
+    if (backStack.length > 30) backStack.shift();
+    reveal(target, center);
+    var hit = target.tagName === "ARTICLE" ? target.querySelector("h1") || target : target;
+    hit.classList.remove("jump-hit"); void hit.offsetWidth; hit.classList.add("jump-hit");
+    setHash(target.id || target.closest("article").id);
+    paintBack();
+  }
+  backBtn.addEventListener("click", function () {
+    var last = backStack.pop();
+    if (!last) return;
+    show(last.doc);
+    var max = main.scrollHeight - main.clientHeight;
+    main.scrollTop = last.max > 0 && max !== last.max ? last.y / last.max * max : last.y;
+    pin = null;
+    setHash(last.doc);
+    spy();
+    paintBack();
+  });
+
+  /* ---------- 点击 ---------- */
+  var wide = window.matchMedia ? window.matchMedia("(min-width: 55.0625em)") : { matches: true };
+  function paintFold() {
+    var open = wide.matches ? root.getAttribute("data-rail") !== "off" : rail.classList.contains("show");
+    $("menu").setAttribute("aria-expanded", open);
+    $("menu2").setAttribute("aria-expanded", open);
+  }
+  function closeDrawer() { rail.classList.remove("show"); paintFold(); }
+  document.addEventListener("click", function (e) {
+    var tex = e.target.closest ? e.target.closest(".tex") : null;
+    if (tex) {   /* 点公式：在它后面显示原来的代码；再点收起 */
+      var after = tex.nextElementSibling;
+      if (after && after.classList.contains("tex-src")) after.remove();
+      else { var src = document.createElement("code"); src.className = "tex-src"; src.textContent = tex.getAttribute("data-tex"); tex.after(src); }
+      return;
+    }
+    var tw = e.target.closest ? e.target.closest(".twist") : null;
+    if (tw) { var fold = tw.getAttribute("data-fold"); open[fold] = !open[fold]; paintNav(); spy(); return; }   /* 小箭头：只展开或收起，不换文档、不滚动 */
+    var a = e.target.closest ? e.target.closest('a[href^="#"]') : null;
+    if (!a) return;
+    if (!seek.hidden && a.closest("#rail")) showSeek(false);
+    if (a.id === "brand") { e.preventDefault(); if (docs.length) go(docs[0].id); closeDrawer(); return; }
+    var id = a.getAttribute("href").slice(1);
+    try { id = decodeURIComponent(id); } catch (err) {}
+    var target = id ? document.getElementById(id) : null;
+    if (!target || !page.contains(target) || !target.closest("article")) return;
+    e.preventDefault();
+    if (a.closest("#nav")) {
+      /* 各级一个规矩：点别的栏目是过去（并展开它），再点当前的栏目是收起或展开它下面一层 */
+      var kids = headOf[id] && headOf[id].kids.length;
+      if (a.classList.contains("art")) {
+        if (shown !== id) { go(id); closeDrawer(); }
+        else if ($("toc-" + id)) { open[id] = !open[id]; paintNav(); }
+        else main.scrollTop = 0;
+      }
+      else if (kids && a.parentNode.classList.contains("here")) { open[id] = !open[id]; paintNav(); spy(); }
+      else { if (kids) open[id] = true; reveal(target); setHash(id); closeDrawer(); }
+      return;
+    }
+    if (a.closest(".next")) { go(target.closest("article").id); return; }
+    jump(target);
+  });
+
+  /* ---------- 收起和展开整个目录 ---------- */
+  if (store.get("rail", "on") === "off") root.setAttribute("data-rail", "off");
+  $("fold").addEventListener("click", function () {
+    if (wide.matches) { root.setAttribute("data-rail", "off"); store.set("rail", "off"); } else rail.classList.remove("show");
+    paintFold();
+  });
+  function openRail(e) {
+    e.stopPropagation();
+    if (wide.matches) { root.removeAttribute("data-rail"); store.set("rail", "on"); } else rail.classList.toggle("show");
+    paintFold();
+  }
+  $("menu").addEventListener("click", openRail);
+  $("menu2").addEventListener("click", openRail);   /* 搜索页上的那一个 */
+  main.addEventListener("click", closeDrawer);
+  $("seek").addEventListener("click", closeDrawer);
+
+  /* ---------- 白天和夜间 ---------- */
+  var dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function paintTheme() {
+    var now = root.getAttribute("data-theme") || (dark && dark.matches ? "dark" : "light");
+    each($("theme").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-theme-set") === now); });
+  }
+  $("theme").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button[data-theme-set]") : null;
+    if (!b) return;
+    root.setAttribute("data-theme", b.getAttribute("data-theme-set"));
+    store.set("theme", b.getAttribute("data-theme-set"));
+    paintTheme();
+  });
+  if (dark && dark.addEventListener) dark.addEventListener("change", paintTheme);
+
+  /* ---------- 搜索 ----------
+     全部文档一起搜。正文按块来分：一个标题、一个段落、一条列表项、表格的一行、一段代码，各算一块。
+     输入里用空格隔开几个词时，要同一块里都出现才算。不分大小写。
+     搜索在单独的一页上：点「搜索」打开，中间一个框；点一条结果，关掉搜索页，跳到那一块，那一块闪一下，可以用「返回」回来。 */
+  var BLOCK = "h1, h2, h3, h4, h5, h6, p, li, tr, pre, figcaption, dt, dd, blockquote";
+  var blocks = [];
+  docs.forEach(function (d) {
+    var seen = new Map(), head = null, lastTex = null, walker = document.createTreeWalker(d.el, NodeFilter.SHOW_TEXT, null);
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!/\S/.test(node.nodeValue)) continue;
+      var tex = node.parentElement.closest(".tex"), piece = node.nodeValue;
+      if (tex) {   /* 公式：排好版的那些字不算，整个公式只按原来的代码算一次 */
+        if (tex === lastTex) continue;
+        lastTex = tex;
+        piece = " " + tex.getAttribute("data-tex") + " ";
+      }
+      var el = (tex || node.parentElement).closest(BLOCK) || tex;
+      if (!el || !d.el.contains(el)) continue;
+      var b = seen.get(el);
+      if (!b) {
+        if (/^H[1-6]$/.test(el.tagName)) head = headOf[el.id] || null;
+        b = { doc: d, el: el, head: head, text: "", cell: null };
+        seen.set(el, b);
+        blocks.push(b);
+      }
+      var cell = node.parentElement.closest("td, th");
+      if (b.text && cell !== b.cell) b.text += " ";
+      b.cell = cell;
+      b.text += piece.replace(/\s+/g, " ");
+    }
+  });
+  blocks.forEach(function (b) { b.text = b.text.trim(); b.low = b.text.toLowerCase(); });
+
+  var seek = $("seek"), q = $("q"), found = $("found"), hits = [], seekFrom = null;
+  $("seek-name").textContent = $("brand").textContent;
+  function snippet(b, terms) {
+    var at = b.low.indexOf(terms[0]), from = Math.max(0, at - 28), s = b.text.slice(from, from + 120), low = s.toLowerCase(), marks = [];
+    terms.forEach(function (t) { for (var i = low.indexOf(t); i >= 0; i = low.indexOf(t, i + t.length)) marks.push([i, i + t.length]); });
+    marks.sort(function (x, y) { return x[0] - y[0]; });
+    var out = from ? "…" : "", pos = 0;
+    marks.forEach(function (m) {
+      if (m[0] < pos) return;
+      out += esc(s.slice(pos, m[0])) + "<mark>" + esc(s.slice(m[0], m[1])) + "</mark>";
+      pos = m[1];
+    });
+    return out + esc(s.slice(pos)) + (from + 120 < b.text.length ? "…" : "");
+  }
+  function search() {
+    var terms = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    seek.classList.toggle("has", terms.length > 0);
+    hits = terms.length ? blocks.filter(function (b) { return terms.every(function (t) { return b.low.indexOf(t) >= 0; }); }) : [];
+    var html = "";
+    if (terms.length) {
+      html = '<p class="sum">' + (!hits.length ? T.none : hits.length > 60 ? T.first.replace("#", 60) : T.count.replace("#", hits.length)) + "</p>";
+      hits.slice(0, 60).forEach(function (b, i) {
+        html += '<button class="hit" type="button" data-hit="' + i + '"><b>' + esc(b.doc.label + (b.head ? " › " + b.head.label : "")) + "</b><span>" + snippet(b, terms) + "</span></button>";
+      });
+    }
+    found.innerHTML = html;
+    seek.scrollTop = 0;
+  }
+  /* 搜索页盖在正文那一栏上，目录一直在。打开：上次搜的词和结果还在，光标进搜索框并选中里面的字。
+     关掉：正文还在原来的位置。搜索页开着时点目录里的栏目，搜索页关掉，照常过去。 */
+  function showSeek(on) { seek.hidden = !on; main.inert = on; $("find").setAttribute("aria-expanded", on); }
+  function openSeek() { seekFrom = document.activeElement; closeDrawer(); showSeek(true); q.focus(); q.select(); }
+  function closeSeek() { showSeek(false); if (seekFrom && seekFrom.focus) seekFrom.focus(); }
+  function pick(i) { if (!hits[i]) return; showSeek(false); jump(hits[i].el, true); }
+  $("find").addEventListener("click", openSeek);
+  $("find2").addEventListener("click", openSeek);
+  $("seek-x").addEventListener("click", closeSeek);
+  q.addEventListener("input", search);
+  q.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing) pick(0); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !e.isComposing && !seek.hidden) closeSeek(); });
+  found.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".hit") : null;
+    if (b) pick(+b.getAttribute("data-hit"));
+  });
+
+  /* ---------- 拖动改目录的宽度 ----------
+     拖目录右边那条边。最窄 12rem，最宽 30rem，也不超过窗口的一半。双击那条边回到默认的宽度。
+     宽度按 rem 记在浏览器里。那条边也能用键盘：聚焦后按左右方向键。窄屏时目录是滑出的一层，不能拖。 */
+  var grip = $("grip"), RAIL_MIN = 12, RAIL_MAX = 30, RAIL_DEF = 17.5;
+  function rem() { return parseFloat(getComputedStyle(root).fontSize) || 16; }
+  function setRail(w) {
+    w = Math.max(RAIL_MIN, Math.min(RAIL_MAX, window.innerWidth / 2 / rem(), Math.round(w * 4) / 4));
+    root.style.setProperty("--rail-w", w + "rem");
+    grip.setAttribute("aria-valuenow", w);
+    return w;
+  }
+  var railW = +store.get("railw", RAIL_DEF);
+  if (!(railW >= RAIL_MIN && railW <= RAIL_MAX)) railW = RAIL_DEF;
+  root.style.setProperty("--rail-w", railW + "rem");
+  grip.setAttribute("aria-valuemin", RAIL_MIN);
+  grip.setAttribute("aria-valuemax", RAIL_MAX);
+  grip.setAttribute("aria-valuenow", railW);
+  grip.addEventListener("pointerdown", function (e) {
+    if (e.button) return;
+    e.preventDefault();
+    var left = rail.getBoundingClientRect().left;
+    var move = function (ev) { railW = setRail((ev.clientX - left) / rem()); };
+    var up = function () {
+      root.removeAttribute("data-drag");
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+      grip.removeEventListener("pointercancel", up);
+      store.set("railw", railW);
+    };
+    root.setAttribute("data-drag", "");
+    try { grip.setPointerCapture(e.pointerId); } catch (err) {}
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+    grip.addEventListener("pointercancel", up);
+  });
+  grip.addEventListener("dblclick", function () { railW = setRail(RAIL_DEF); store.set("railw", railW); });
+  grip.addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    railW = setRail(railW + (e.key === "ArrowLeft" ? -1 : 1));
+    store.set("railw", railW);
+  });
+
+  /* ---------- 字号 ----------
+     只改正文一栏，目录和按钮不变。五档，「默认」回到原来的大小。选的档位记在浏览器里。
+     改的时候，把眼下最上面的那一块留在原处，不让读到的位置跑掉。 */
+  var SIZES = [0.875, 1, 1.125, 1.25, 1.5], size = store.get("size", 1);
+  if (!(size >= 0 && size < SIZES.length && SIZES[size])) size = 1;
+  function paintSize() {
+    root.style.setProperty("--zoom", SIZES[size]);
+    each($("size").querySelectorAll("button"), function (b) {
+      var d = +b.getAttribute("data-size");
+      b.disabled = d < 0 ? size === 0 : d > 0 ? size === SIZES.length - 1 : size === 1;
+    });
+  }
+  $("size").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button[data-size]") : null;
+    if (!b || b.disabled) return;
+    var d = +b.getAttribute("data-size"), line = main.getBoundingClientRect().top + 60, keep = null, was = 0, cur = docOf(shown);
+    if (cur) each(cur.el.querySelectorAll(BLOCK), function (el) {
+      if (!keep && el.getBoundingClientRect().bottom > line) { keep = el; was = el.getBoundingClientRect().top; }
+    });
+    size = d ? size + d : 1;
+    store.set("size", size);
+    paintSize();
+    if (keep) main.scrollTop += keep.getBoundingClientRect().top - was;
+    pin = null;
+    spy();
+  });
+
+  /* ---------- 打开页面，或者地址里 # 后面的部分变了 ---------- */
+  function route() {
+    var id = location.hash.slice(1);
+    try { id = decodeURIComponent(id); } catch (e) {}
+    var el = id ? document.getElementById(id) : null;
+    if (!seek.hidden) showSeek(false);
+    if (el && page.contains(el) && el.closest("article")) reveal(el);
+    else if (docs.length) { show(docs[0].id); main.scrollTop = 0; }
+  }
+  window.addEventListener("hashchange", route);
+  paintTheme();
+  paintFold();
+  paintSize();
+  route();
+})();
+</script>
+</body>
+</html>
