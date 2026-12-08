@@ -8,6 +8,10 @@
 
 <p align="center"><a href="../../README.ja.md">agent-skills</a> に含まれるスキルです</p>
 
+<p align="center">
+  <img src="images/demo.png" alt="doc2site が生成したページ" width="880">
+</p>
+
 PDF、Word、Markdown、またはチャットに貼り付けたテキストを入力すると、Web ページを 1 つ出力します。左側の目次は見出しから生成し、本文は原文のまま変更しません。
 
 ページの機能：
@@ -20,6 +24,17 @@ PDF、Word、Markdown、またはチャットに貼り付けたテキストを�
 - 画面の表記は中国語・英語・日本語に対応しています
 
 ページは単一の HTML ファイルです。ネットワーク接続なしで閲覧でき、そのまま共有できます。
+
+## デモ
+
+LLM を解説する記事 7 本を入力とし、エージェントに「この 7 本の文書をサイトにして」と指示して、2 つのモデルで 1 回ずつ実行しました。生成されたページは次のとおりです。
+
+| モデル | ページ |
+|---|---|
+| `claude-sonnet-5-5` | [開く](https://chenyihang98-pixel.github.io/agent-skills/doc2site/claude/) |
+| `gpt-6.2-sol` | [開く](https://chenyihang98-pixel.github.io/agent-skills/doc2site/gpt/) |
+
+2 つのページの本文は同一です。サイト名とキーワードは、それぞれのモデルが決めたものです。記事は中国語で書かれています。
 
 ## しくみ
 

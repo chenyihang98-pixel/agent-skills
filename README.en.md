@@ -31,6 +31,7 @@ Additional requirements of each skill are listed on its page.
 ## Repository structure
 
 ```
+docs/                    demo pages
 plugins/
 └─ doc2site/
    ├─ README.md          documentation

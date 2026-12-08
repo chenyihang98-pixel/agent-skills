@@ -31,6 +31,7 @@ codex plugin marketplace add chenyihang98-pixel/agent-skills
 ## フォルダー構成
 
 ```
+docs/                    デモページ
 plugins/
 └─ doc2site/
    ├─ README.md          紹介

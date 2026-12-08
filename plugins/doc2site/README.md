@@ -8,6 +8,10 @@
 
 <p align="center"><a href="../../README.md">agent-skills</a> 中的一个 skill</p>
 
+<p align="center">
+  <img src="images/demo.png" alt="doc2site 生成的页面" width="880">
+</p>
+
 输入 PDF、Word、Markdown 或直接粘贴的文字，输出一个网页文件。左侧为根据标题生成的目录，正文为原文，不作改动。
 
 页面功能：
@@ -20,6 +24,17 @@
 - 界面文字支持中文、英文、日文
 
 页面为单个 HTML 文件，无需联网即可查看，可直接发送给他人。
+
+## 演示
+
+以七篇介绍 LLM 的文章为输入，向智能体提出「把这七篇文档做成一个网站」，在两个模型上各运行一次，生成的页面如下：
+
+| 模型 | 页面 |
+|---|---|
+| `claude-sonnet-5-5` | [打开](https://chenyihang98-pixel.github.io/agent-skills/doc2site/claude/) |
+| `gpt-6.2-sol` | [打开](https://chenyihang98-pixel.github.io/agent-skills/doc2site/gpt/) |
+
+两个页面的正文相同。网站名称和关键词由模型各自确定。
 
 ## 工作方式
 
