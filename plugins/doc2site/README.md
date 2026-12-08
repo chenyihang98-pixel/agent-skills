@@ -4,51 +4,51 @@
 
 <h1 align="center">doc2site</h1>
 
-<p align="center"><b>把文档做成一个能离线打开的单页阅读网站。</b></p>
+<p align="center"><b>将文档生成为可离线打开的单页阅读网站。</b></p>
 
-<p align="center"><a href="../../README.md">agent-skills</a> 里的一个 skill</p>
+<p align="center"><a href="../../README.md">agent-skills</a> 中的一个 skill</p>
 
-给它 PDF、Word、Markdown，或者直接贴一段文字，拿回一个网页文件。左边是按标题生成的目录，正文是原文，字不改。
+输入 PDF、Word、Markdown 或直接粘贴的文字，输出一个网页文件。左侧为根据标题生成的目录，正文为原文，不作改动。
 
-页面上有这些：
+页面功能：
 
-- **目录**：按标题的层级排，每一级都能收起，宽度可以拖
-- **搜索**：全部文档一起搜
-- **关键词跳转**：正文里出现某个标题的关键词，点一下跳过去，右下角能返回
-- **公式**：用代码写的公式会排好版，点一下能看到原来的代码
-- **字号**和**白天夜间**
-- 按钮的文字有中文、英文、日文
+- **目录**：按标题层级排列，各级均可收起，宽度可拖动调整
+- **搜索**：在全部文档中搜索
+- **关键词跳转**：正文中出现某个标题的关键词时，点击即可跳转到该标题，并可通过右下角的按钮返回
+- **公式**：以代码编写的公式会排版显示，点击可查看原始代码
+- **字号**调整和**白天 / 夜间**切换
+- 界面文字支持中文、英文、日文
 
-页面是一个 HTML 文件，不联网也能看，可以直接发给别人。
+页面为单个 HTML 文件，无需联网即可查看，可直接发送给他人。
 
-## 怎么做的
+## 工作方式
 
-分两步。
+分为两步：
 
-1. 智能体把你给的东西整理成一个文档包：几份 Markdown，加一个 `site.json`。分节、起标题、定关键词，都在这一步。
-2. 脚本检查文档包，再照着它生成页面。
+1. 智能体将输入的内容整理为文档包，由若干 Markdown 文件和一个 `site.json` 组成。分节、拟定标题、选定关键词均在这一步完成。
+2. 脚本检查文档包，并据此生成页面。
 
-页面的代码不经智能体的手，同一个文档包每次生成的页面都一样。原文是 Markdown 或纯文本时，脚本还会拿文档包和原文逐字比，对不上就停下。
+页面代码不由智能体编写，同一文档包每次生成的页面完全相同。原文为 Markdown 或纯文本时，脚本还会将文档包与原文逐字比对，不一致时停止生成。
 
-文档包的写法在 [references/package.md](skills/doc2site/references/package.md)。
+文档包的格式见 [references/package.md](skills/doc2site/references/package.md)。
 
 ## 安装
 
-Codex 里，把 `plugins/doc2site/skills/doc2site` 这个文件夹拷到 `~/.agents/skills/`，或者拷到某个仓库的 `.agents/skills/`。
+在 Codex 中，将 `plugins/doc2site/skills/doc2site` 文件夹复制到 `~/.agents/skills/`，或复制到某个仓库的 `.agents/skills/`。
 
-也可以把这个仓库整个加成插件源：
+也可以将本仓库添加为插件源：
 
 ```
 codex plugin marketplace add chenyihang98-pixel/agent-skills
 ```
 
-需要 Python 3.10 以上。不用装别的东西，生成时不联网。
+需要 Python 3.10 或更高版本。无需安装其他依赖，生成过程无需联网。
 
-## 用
+## 使用
 
-对智能体说「把这些文档做成网站」，或者输入 `$doc2site`。
+向智能体提出「把这些文档做成网站」，或输入 `$doc2site`。
 
-也可以自己写文档包，直接运行脚本。[examples/skill-intro](examples/skill-intro) 是一个例子，在仓库的根目录运行：
+也可以手动编写文档包，并直接运行脚本。[examples/skill-intro](examples/skill-intro) 为示例，在仓库根目录运行：
 
 ```
 python plugins/doc2site/skills/doc2site/scripts/build.py plugins/doc2site/examples/skill-intro -o out
@@ -56,11 +56,11 @@ python plugins/doc2site/skills/doc2site/scripts/build.py plugins/doc2site/exampl
 
 ## 已知问题
 
-- 公式只认一部分写法。`aligned` 这类环境和自定义命令不认，页面上原样显示成代码
-- 公式排得好不好看，取决于设备上的数学字体
-- PDF、Word 靠智能体来读，读得准不准看它的能力，这部分没有原文可以比
-- 很老的浏览器显示不了公式
+- 公式仅支持部分写法。`aligned` 等环境和自定义命令不受支持，页面中显示为原始代码
+- 公式的显示效果取决于设备上的数学字体
+- PDF 和 Word 由智能体读取，准确程度取决于智能体的能力，这部分内容无法与原文比对
+- 较旧的浏览器无法显示公式
 
 ## 许可
 
-[MIT](../../LICENSE)。带的第三方组件见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+[MIT](../../LICENSE)。附带的第三方组件见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

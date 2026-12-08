@@ -4,51 +4,51 @@
 
 <h1 align="center">doc2site</h1>
 
-<p align="center"><b>Turns documents into a single-page reading site that opens offline.</b></p>
+<p align="center"><b>Converts documents into a single-page reading site that can be opened offline.</b></p>
 
 <p align="center">A skill in <a href="../../README.en.md">agent-skills</a></p>
 
-Give it PDFs, Word files, Markdown, or text pasted into the chat. You get back one web page. The table of contents on the left is built from the headings, and the body is your original text, unchanged.
+The input is PDF, Word or Markdown files, or text pasted into the conversation. The output is a single web page. The table of contents on the left is generated from the headings, and the body is the original text, unmodified.
 
-What the page has:
+Page features:
 
-- **Table of contents**: follows the heading levels, every level can be collapsed, and the width can be dragged
+- **Table of contents**: follows the heading hierarchy; every level is collapsible, and the width is adjustable by dragging
 - **Search**: across all documents
-- **Keyword jumps**: when the body mentions a keyword from a heading, click it to jump there; a button at the bottom right takes you back
-- **Formulas**: formulas written as code are typeset; click one to see its source
-- **Text size** and **light / dark**
-- Button labels in Chinese, English or Japanese
+- **Keyword jumps**: when the body contains a keyword of a heading, clicking it jumps to that heading; a button at the lower right returns to the previous position
+- **Formulas**: formulas written as code are typeset; clicking a formula shows its source
+- **Text size** adjustment and **light / dark** modes
+- Interface text in Chinese, English or Japanese
 
-The page is a single HTML file. It works without a network connection and can be sent to someone as is.
+The page is a single HTML file. It requires no network connection and can be shared as is.
 
 ## How it works
 
-Two steps.
+The process has two steps:
 
-1. The agent turns what you gave it into a document package: a few Markdown files and a `site.json`. Splitting into sections, writing headings and choosing keywords all happen here.
-2. A script checks the package and generates the page from it.
+1. The agent organizes the input into a document package consisting of several Markdown files and a `site.json`. Sectioning, headings and keywords are determined in this step.
+2. A script validates the package and generates the page from it.
 
-The agent never writes the page itself, so the same package always produces the same page. When the original is Markdown or plain text, the script also compares the package with the original character by character and stops if they differ.
+The agent does not write the page code, so the same package always produces the same page. When the source is Markdown or plain text, the script also compares the package with the source character by character and stops if they differ.
 
-The package format is described in [references/package.md](skills/doc2site/references/package.md) (in Chinese).
+The package format is documented in [references/package.md](skills/doc2site/references/package.md) (in Chinese).
 
-## Install
+## Installation
 
 In Codex, copy the folder `plugins/doc2site/skills/doc2site` into `~/.agents/skills/`, or into `.agents/skills/` in a repository.
 
-You can also add this repository as a plugin source:
+Alternatively, add this repository as a plugin source:
 
 ```
 codex plugin marketplace add chenyihang98-pixel/agent-skills
 ```
 
-Python 3.10 or later is required. Nothing else to install, and nothing is downloaded when a page is generated.
+Python 3.10 or later is required. No other dependencies are needed, and page generation does not use the network.
 
-## Use
+## Usage
 
-Ask the agent to "make a site from these docs", or type `$doc2site`.
+Ask the agent to "make a site from these docs", or enter `$doc2site`.
 
-You can also write a package by hand and run the script directly. [examples/skill-intro](examples/skill-intro) is one example. Run this from the root of the repository:
+A package can also be written by hand and built directly with the script. [examples/skill-intro](examples/skill-intro) is an example. Run the following from the repository root:
 
 ```
 python plugins/doc2site/skills/doc2site/scripts/build.py plugins/doc2site/examples/skill-intro -o out
@@ -56,10 +56,10 @@ python plugins/doc2site/skills/doc2site/scripts/build.py plugins/doc2site/exampl
 
 ## Known issues
 
-- Only part of LaTeX is supported. Environments such as `aligned` and custom commands are not, and those formulas are shown as source code
-- How formulas look depends on the math fonts on the device
-- PDFs and Word files are read by the agent, so accuracy depends on the agent, and there is no original text to compare against
-- Very old browsers cannot display the formulas
+- Only a subset of LaTeX is supported. Environments such as `aligned` and custom commands are not supported; such formulas are displayed as source code
+- The appearance of formulas depends on the math fonts available on the device
+- PDF and Word files are read by the agent, so accuracy depends on the agent's capability; this content cannot be compared with a source text
+- Formulas are not displayed in very old browsers
 - `SKILL.md` and the script's messages are written in Chinese
 
 ## License

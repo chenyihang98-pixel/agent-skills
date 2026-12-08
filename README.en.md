@@ -4,41 +4,41 @@
 
 <h1 align="center">agent-skills</h1>
 
-<p align="center"><b>Skills for AI agents. One folder per skill.</b></p>
+<p align="center"><b>A collection of skills for AI agents. One folder per skill.</b></p>
 
-A skill is a set of instructions written for an agent, shipped with the scripts and templates it needs. When a matching task comes up, the agent reads the instructions and follows them. These are the ones I have made.
+A skill is a set of instructions for an agent, bundled with the scripts and templates it requires. When a matching task arises, the agent reads the instructions and follows them. This repository hosts the skills listed below.
 
 ## Skills
 
-| Skill | What it does |
+| Skill | Description |
 |---|---|
-| [doc2site](plugins/doc2site/README.en.md) | Turns documents into a single-page reading site that opens offline. Table of contents on the left, search, keyword jumps, and the original text left unchanged |
+| [doc2site](plugins/doc2site/README.en.md) | Converts documents into a single-page reading site that can be opened offline. Provides a table of contents, search and keyword jumps, and leaves the original text unchanged |
 
-Click a name for the details: how to use it, how it works, and known issues.
+Select a name to view its documentation, including usage, design and known issues.
 
-## Install
+## Installation
 
-Each skill can be installed on its own. In Codex, copy the folder `plugins/<name>/skills/<name>` into `~/.agents/skills/`, or into `.agents/skills/` in a repository.
+Each skill can be installed separately. In Codex, copy the folder `plugins/<name>/skills/<name>` into `~/.agents/skills/`, or into `.agents/skills/` in a repository.
 
-You can also add this repository as a plugin source and pick from it:
+Alternatively, add this repository as a plugin source and select skills from it:
 
 ```
 codex plugin marketplace add chenyihang98-pixel/agent-skills
 ```
 
-Anything else a skill needs is listed on its own page.
+Additional requirements of each skill are listed on its page.
 
-## Layout
+## Repository structure
 
 ```
 plugins/
 └─ doc2site/
-   ├─ README.md          introduction
-   ├─ plugin.json        manifest used when it is packaged as a plugin
+   ├─ README.md          documentation
+   ├─ plugin.json        plugin manifest
    ├─ skills/doc2site/   the skill itself: SKILL.md, scripts, template, reference
    └─ examples/          examples
 ```
 
 ## License
 
-[MIT](LICENSE). Third-party components shipped with a skill are listed in `THIRD-PARTY-NOTICES.md` in that skill's folder.
+[MIT](LICENSE). Third-party components bundled with a skill are listed in `THIRD-PARTY-NOTICES.md` in that skill's folder.
