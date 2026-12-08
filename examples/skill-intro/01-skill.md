@@ -53,6 +53,6 @@ description: 把文档做成一个单页的阅读网站。
 - 图片
 - 数据文件
 
-## SKILL.md 写多长，什么时候拆到别的文件里 {nav="写多长"}
+## SKILL.md 写多长，内容多了以后什么时候拆到 references/ 里的别的文件 {nav="SKILL.md 写多长"}
 
 `SKILL.md` 建议写在 500 行以内。再长就把内容拆到 references/ 里。

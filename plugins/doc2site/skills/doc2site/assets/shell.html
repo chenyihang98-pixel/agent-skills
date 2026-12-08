@@ -177,6 +177,8 @@ article a[href^="#"]:hover { text-decoration-color: var(--jump); }
 .seek input::placeholder { color: var(--ink-3); }
 .seek-x { position: absolute; top: 0.8rem; right: 1.1rem; z-index: 1; padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); cursor: pointer; font-size: 0.86rem; color: var(--ink-2); }
 .seek-x:hover { background: var(--surface-2); color: var(--ink); }
+/* 搜索页盖住了顶栏，所以它自己的左上角也有一个「目录」按钮：和顶栏那个同时出现、同时消失，作用一样 */
+.seek-menu { position: absolute; top: 0.8rem; left: 1.1rem; z-index: 1; }
 .found { margin-top: 1.1rem; }
 .found .sum { margin: 0 0 0.4rem; padding: 0 0.7rem; font-size: 0.84rem; color: var(--ink-2); }
 .hit { display: block; width: 100%; padding: 0.7rem; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; line-height: 1.6; }
@@ -253,6 +255,7 @@ article a[href^="#"]:hover { text-decoration-color: var(--jump); }
     </div>
   </main>
   <div class="seek" id="seek" role="search" aria-label="搜索" data-t-label="search" hidden>
+    <button class="menu seek-menu" id="menu2" type="button" aria-controls="rail" aria-expanded="true" aria-label="目录" data-t-label="toc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M3 8h10M3 11.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-t="toc">目录</span></button>
     <button class="seek-x" id="seek-x" type="button" data-t="close">关闭</button>
     <div class="seek-in">
       <div class="seek-name" id="seek-name"></div>
@@ -347,78 +350,7 @@ article a[href^="#"]:hover { text-decoration-color: var(--jump); }
     box.appendChild(t);
   });
 
-  /* ---------- 关键词跳转 ----------
-     只跳到标题。标题上的 data-key 写着它的关键词，多个用 | 隔开，必须是标题里的字（<h1> 上的指向整份文档）。
-     正文里出现这些词时，在这里统一变成跳到那个标题的链接。规则写死在这里，不靠人逐处加：
-     - 关键词至少两个字符；不是标题里的字的，不算；两个标题都写了同一个词的，这个词不用
-     - 带 data-made 的标题是原文没有、后来起的：它的关键词还必须在它管的那一段原文里出现过，否则不算
-     - 长的词先认；英文和数字要是完整的词，夹在更长的词里（如 SKILL.md 里的 skill）不算
-     - 标题、代码、表头、图、已有的链接里的字不动
-     - 目标是当前这一节或者它的上级时不加；同一个目标，一个小节里只加第一次 */
-  var keyOf = {}, clash = {};
-  /* 每个标题管的正文：从它开始，到下一个同级或更高级的标题为止，下面各级小节的正文也算，标题本身的字不算 */
-  docs.forEach(function (d) {
-    var cur = null, w = document.createTreeWalker(d.el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, null);
-    d.body = "";
-    d.heads.forEach(function (h) { h.body = ""; });
-    for (var n = w.nextNode(); n; n = w.nextNode()) {
-      if (n.nodeType === 1) { if (headOf[n.id] && headOf[n.id].el === n) cur = headOf[n.id]; continue; }
-      if (n.parentElement.closest("h1, h2, h3, h4, h5, h6")) continue;
-      var t = n.nodeValue.toLowerCase();
-      d.body += t;
-      for (var h = cur; h; h = h.parent) h.body += t;
-    }
-  });
-  function readKeys(h, id, body) {
-    var title = h.textContent.toLowerCase(), made = h.hasAttribute("data-made");
-    (h.getAttribute("data-key") || "").split("|").forEach(function (k) {
-      k = k.trim().toLowerCase();
-      if (k.length < 2 || title.indexOf(k) < 0 || (made && body.indexOf(k) < 0)) return;
-      if (keyOf[k] && keyOf[k] !== id) clash[k] = true;
-      keyOf[k] = id;
-    });
-  }
-  docs.forEach(function (d) {
-    var h1 = d.el.querySelector("h1");
-    if (h1) readKeys(h1, d.id, d.body);
-    d.heads.forEach(function (h) { readKeys(h.el, h.id, h.body); });
-  });
-  var keys = Object.keys(keyOf).filter(function (k) { return !clash[k]; }).sort(function (a, b) { return b.length - a.length; });
-  if (keys.length) {
-    var keyRe = new RegExp(keys.map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|"), "gi");
-    var WORD = /[A-Za-z0-9_]/, JOINT = /[.\-]/;
-    var whole = function (t, from, to) {
-      if (WORD.test(t.charAt(from)) && (WORD.test(t.charAt(from - 1)) || (JOINT.test(t.charAt(from - 1)) && WORD.test(t.charAt(from - 2))))) return false;
-      if (WORD.test(t.charAt(to - 1)) && (WORD.test(t.charAt(to)) || (JOINT.test(t.charAt(to)) && WORD.test(t.charAt(to + 1))))) return false;
-      return true;
-    };
-    docs.forEach(function (d) {
-      var cur = null, list = [], seen = {}, w = document.createTreeWalker(d.el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, null);
-      for (var n = w.nextNode(); n; n = w.nextNode()) {
-        if (n.nodeType === 1) { if (headOf[n.id] && headOf[n.id].el === n) cur = headOf[n.id]; continue; }
-        if (/\S/.test(n.nodeValue) && !n.parentElement.closest("h1, h2, h3, h4, h5, h6, a, code, pre, th, figure, svg, button, math, .tex-src")) list.push({ node: n, head: cur });
-      }
-      list.forEach(function (it) {
-        var text = it.node.nodeValue, sec = it.head ? it.head.id : d.id, out = null, pos = 0, m;
-        keyRe.lastIndex = 0;
-        while ((m = keyRe.exec(text))) {
-          var id = keyOf[m[0].toLowerCase()], from = m.index, to = from + m[0].length, own = id === d.id;
-          for (var h = it.head; h && !own; h = h.parent) own = h.id === id;
-          if (!whole(text, from, to)) { keyRe.lastIndex = from + 1; continue; }
-          if (own || seen[sec + " " + id]) continue;
-          seen[sec + " " + id] = true;
-          out = out || document.createDocumentFragment();
-          out.appendChild(document.createTextNode(text.slice(pos, from)));
-          var a = document.createElement("a");
-          a.setAttribute("href", "#" + id);
-          a.textContent = m[0];
-          out.appendChild(a);
-          pos = to;
-        }
-        if (out) { out.appendChild(document.createTextNode(text.slice(pos))); it.node.parentNode.replaceChild(out, it.node); }
-      });
-    });
-  }
+  /* 关键词跳转的链接由生成页面的脚本写好（正文里指向 #标题 的蓝字），这里不再加，只管点了以后怎么跳，见下面「跳转和返回」。 */
 
   /* ---------- 目录 ----------
      每份文档一行，下面是它的小标题排成的树。凡是有下级的栏目，右边都有一个小箭头，单独管它下面那一层的展开和收起。
@@ -547,6 +479,7 @@ article a[href^="#"]:hover { text-decoration-color: var(--jump); }
   function paintFold() {
     var open = wide.matches ? root.getAttribute("data-rail") !== "off" : rail.classList.contains("show");
     $("menu").setAttribute("aria-expanded", open);
+    $("menu2").setAttribute("aria-expanded", open);
   }
   function closeDrawer() { rail.classList.remove("show"); paintFold(); }
   document.addEventListener("click", function (e) {
@@ -590,12 +523,15 @@ article a[href^="#"]:hover { text-decoration-color: var(--jump); }
     if (wide.matches) { root.setAttribute("data-rail", "off"); store.set("rail", "off"); } else rail.classList.remove("show");
     paintFold();
   });
-  $("menu").addEventListener("click", function (e) {
+  function openRail(e) {
     e.stopPropagation();
     if (wide.matches) { root.removeAttribute("data-rail"); store.set("rail", "on"); } else rail.classList.toggle("show");
     paintFold();
-  });
+  }
+  $("menu").addEventListener("click", openRail);
+  $("menu2").addEventListener("click", openRail);   /* 搜索页上的那一个 */
   main.addEventListener("click", closeDrawer);
+  $("seek").addEventListener("click", closeDrawer);
 
   /* ---------- 白天和夜间 ---------- */
   var dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;

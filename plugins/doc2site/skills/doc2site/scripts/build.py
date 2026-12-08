@@ -45,8 +45,11 @@ from latex2mathml.symbols_parser import convert_symbol  # noqa: E402
 
 SHELL = os.path.join(HERE, "..", "assets", "shell.html")
 LANGS = ("zh-CN", "ja", "en")
-NAV_MAX = 14          # 目录里一项最多 14 个汉字的宽度，英文字母算半个
+NAV_MAX = 14          # 短标题和后来起的标题最多这么宽（汉字算 1，英文字母算半个）：目录默认的宽度下一行放得下
+NAV_LONG = 24         # 标题超过这么宽才算长、才可以写短标题：目录拉到最宽，一行也放不下
 KEY_MIN = 2           # 关键词至少两个字符
+LINK_MIN = 8          # 一个标题最多收到多少个小节的跳转：有正文的小节数的十分之一，
+LINK_SHARE = 10       # 但不低于 8 个
 EMBED_MAX = 15 * 1024 * 1024   # 图片加起来不超过这么多时放进网页文件里，超过就放在旁边的 images 文件夹
 IMAGE_TYPES = {
     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
@@ -76,6 +79,43 @@ def width(text):
 
 def squash(text):
     return re.sub(r"\s+", " ", text).strip()
+
+
+def pieces(text):
+    """把标题拆成不能再拆的小块：汉字、假名、标点各算一块，英文单词和一串数字整个算一块。空白不算。"""
+    out, word = [], ""
+    for c in text:
+        if c.isalnum() and unicodedata.east_asian_width(c) not in "WF":
+            word += c
+            continue
+        if word:
+            out.append(word)
+            word = ""
+        if not c.isspace():
+            out.append(c)
+    if word:
+        out.append(word)
+    return out
+
+
+def cut_from(short, full):
+    """short 是不是从 full 里只删不换得来的：它的每一小块都在 full 里，先后也一样。"""
+    rest = iter(pieces(full))
+    return all(p in rest for p in pieces(short))
+
+
+# 标题开头的编号：2.3、2.3.1、5.、3、、(1)、①、第 2 章。单独一个数字后面跟空格的（如「3 种功能」）不算。
+NUMBER_RE = re.compile(r"(?:\d+(?:\.\d+)+\.?|\d+[.．、)）]|[（(]\d+[)）]|[①-⑳]|第\s*[0-9一二三四五六七八九十百]+\s*[章节篇部讲课])")
+
+
+def number_of(title):
+    m = NUMBER_RE.match(title.strip())
+    return m.group(0) if m else ""
+
+
+def brief(text, n=24):
+    text = squash(text)
+    return text if len(text) <= n else text[:n] + "…"
 
 
 # ---------- 标题行末尾的标注 ----------
@@ -208,9 +248,48 @@ class Renderer:
     def __init__(self, pkg, doc, problems):
         self.pkg, self.doc, self.problems = pkg, doc, problems
         self.open = []         # 现在所在的各级标题，用来把正文算到它们名下
+        self.mute = 0          # 大于 0 时不加跳转：正在写标题、表头，或者已经在一个链接里面
 
     def where(self):
         return self.doc.file
+
+    def here(self):
+        """现在写到哪一节了：最里面那一级标题的文字。"""
+        return self.open[-1]["title"] if self.open else ""
+
+    # ---- 关键词跳转 ----
+    # 只跳到标题。正文里出现某个标题的关键词时，变成跳到那个标题的链接。规则写死在这里，不靠人逐处加：
+    # - 长的词先认；英文和数字要是完整的词，夹在更长的词里（如 SKILL.md 里的 skill）不算
+    # - 标题、代码、表头、已有的链接里的字不动
+    # - 目标是当前这一节、它的上级或者这份文档自己时不加；同一个目标，一个小节里只加第一次
+    def words(self, raw):
+        pkg = self.pkg
+        if pkg.key_re is None or self.mute:
+            return esc(raw, quote=False)
+        sec = self.open[-1]["id"] if self.open else self.doc.id
+        if raw.strip():
+            pkg.sections.add(sec)
+        mine = {h["id"] for h in self.open} | {self.doc.id}
+        out, pos, at = [], 0, 0
+        while True:
+            m = pkg.key_re.search(raw, at)
+            if not m:
+                break
+            a, b = m.span()
+            if not whole_word(raw, a, b):
+                at = a + 1
+                continue
+            at = b
+            to = pkg.keys.get(m.group(0).lower())
+            if to is None or to["id"] in mine or (sec, to["id"]) in pkg.linked:
+                continue
+            pkg.linked.add((sec, to["id"]))
+            pkg.links.append({"to": to, "key": m.group(0).lower(), "sec": sec})
+            out.append(esc(raw[pos:a], quote=False))
+            out.append('<a href="#%s">%s</a>' % (to["id"], esc(m.group(0), quote=False)))
+            pos = b
+        out.append(esc(raw[pos:], quote=False))
+        return "".join(out)
 
     # ---- 取纯文字 ----
     def plain(self, tokens):
@@ -233,11 +312,17 @@ class Renderer:
 
     # ---- 行内 ----
     def inline(self, tokens):
-        out = []
-        for t in tokens or []:
+        out, tokens, i = [], tokens or [], 0
+        while i < len(tokens):
+            t = tokens[i]
             kind = t["type"]
+            i += 1
             if kind == "text":
-                out.append(esc(t["raw"], quote=False))
+                raw = t["raw"]
+                while i < len(tokens) and tokens[i]["type"] == "text":     # 挨着的几段字接起来，再认关键词
+                    raw += tokens[i]["raw"]
+                    i += 1
+                out.append(self.words(raw))
             elif kind == "codespan":
                 out.append("<code>" + esc(t["raw"], quote=False) + "</code>")
             elif kind == "emphasis":
@@ -265,14 +350,16 @@ class Renderer:
     def math(self, raw, block):
         source = ("$$" + raw.strip() + "$$") if block else ("$" + raw + "$")
         out, why = render_tex(raw.strip(), block)
-        self.pkg.formulas.append({"doc": self.doc.file, "source": source, "ok": out is not None, "why": why})
+        self.pkg.formulas.append({"doc": self.doc.file, "head": self.here(), "source": source, "ok": out is not None, "why": why})
         if out is None:
             return ('<pre class="tex-raw"><code>%s</code></pre>' if block else '<code class="tex-raw">%s</code>') % esc(source, quote=False)
         tag = "div" if block else "span"
         return '<%s class="tex%s" data-tex="%s">%s</%s>' % (tag, " tex-block" if block else "", esc(source), out, tag)
 
     def link(self, t):
+        self.mute += 1
         url, text = t["attrs"]["url"], self.inline(t["children"])
+        self.mute -= 1
         if re.match(r"(?i)^(https?:|mailto:)", url):
             return '<a href="%s">%s</a>' % (esc(url), text)
         path, _, frag = unquote(url).partition("#")
@@ -282,14 +369,14 @@ class Renderer:
                 if frag and squash(h["title"]) == squash(frag):
                     return '<a href="#%s">%s</a>' % (h["id"], text)
             return '<a href="#%s">%s</a>' % (target.id, text)
-        self.pkg.dead_links.append({"doc": self.doc.file, "url": url})
+        self.pkg.dead_links.append({"doc": self.doc.file, "head": self.here(), "url": url})
         return text
 
     def image(self, t):
         url, alt = t["attrs"]["url"], self.plain(t["children"])
         title = t["attrs"].get("title")
         if re.match(r"(?i)^https?:", url):     # 原文引用的就是网上的图：保留地址，页面联网时才看得到
-            self.pkg.remote_images.append({"doc": self.doc.file, "url": url})
+            self.pkg.remote_images.append({"doc": self.doc.file, "head": self.here(), "alt": alt, "url": url})
             return '<img src="%s" alt="%s"%s>' % (esc(url), esc(alt), ' title="%s"' % esc(title) if title else "")
         if re.match(r"(?i)^data:", url):
             self.problems.error(self.where(), "图片要放在文档包的 images 文件夹里，不能把图片的内容直接写在文档里")
@@ -327,7 +414,10 @@ class Renderer:
             if kind == "heading":     # 引用、列表里面的标题不进目录，按粗体的一段显示
                 out.append("<p><strong>" + self.inline(t["children"]) + "</strong></p>")
             elif kind == "paragraph":
+                before = len(self.pkg.links)
                 out.append("<p>" + self.inline(t["children"]) + "</p>")
+                self.pkg.paras += 1
+                self.pkg.paras_linked += len(self.pkg.links) > before
             elif kind == "block_text":
                 out.append(self.inline(t["children"]))
             elif kind == "block_quote":
@@ -358,7 +448,10 @@ class Renderer:
         def cell(c):
             tag = "th" if c["attrs"].get("head") else "td"
             align = c["attrs"].get("align")
-            return "<%s%s>%s</%s>" % (tag, ' style="text-align:%s"' % align if align else "", self.inline(c["children"]), tag)
+            self.mute += tag == "th"
+            inner = self.inline(c["children"])
+            self.mute -= tag == "th"
+            return "<%s%s>%s</%s>" % (tag, ' style="text-align:%s"' % align if align else "", inner, tag)
 
         rows = []
         for part in t["children"]:
@@ -377,13 +470,27 @@ class Renderer:
         attrs = ""
         if h["level"] > 1:
             attrs += ' id="%s"' % h["id"]
-        if h["key"]:
-            attrs += ' data-key="%s"' % esc("|".join(h["key"]))
         if h["nav"]:
             attrs += ' data-nav="%s"' % esc(h["nav"])
-        if h["made"]:
-            attrs += " data-made"
-        return "<h%d%s>%s</h%d>" % (h["level"], attrs, self.inline(t["children"]), h["level"])
+        self.mute += 1
+        inner = self.inline(t["children"])
+        self.mute -= 1
+        return "<h%d%s>%s</h%d>" % (h["level"], attrs, inner, h["level"])
+
+
+def whole_word(text, a, b):
+    """text[a:b] 是不是一个完整的词。英文和数字夹在更长的词里不算，用 . 或 - 连着的复合词也不拆。"""
+    def word(i):
+        return 0 <= i < len(text) and (text[i].isascii() and (text[i].isalnum() or text[i] == "_"))
+
+    def joint(i):
+        return 0 <= i < len(text) and text[i] in ".-"
+
+    if word(a) and (word(a - 1) or (joint(a - 1) and word(a - 2))):
+        return False
+    if word(b - 1) and (word(b) or (joint(b) and word(b + 1))):
+        return False
+    return True
 
 
 # ---------- 文档包 ----------
@@ -393,6 +500,10 @@ class Package:
         self.title, self.lang, self.docs, self.by_file = "", "", [], {}
         self.images, self.formulas, self.dead_links, self.remote_images = {}, [], [], []
         self.compared, self.not_compared = [], []
+        self.keys, self.key_re = {}, None       # 合格的关键词 → 它的标题；认关键词用的式子，没有时不加跳转
+        self.links, self.linked, self.sections = [], set(), set()
+        self.paras, self.paras_linked, self.link_max = 0, 0, 0
+        self.long_titles = []                   # 超长而没写短标题的标题，目录里会换行
 
 
 def read_text(path):
@@ -489,9 +600,18 @@ def collect(pkg, problems):
             doc.heads.append(h)
 
 
-def render(pkg, problems):
+def render(pkg, problems, jumps=False):
+    """把每份文档写成网页代码。要写两遍：第一遍算出每个标题管的正文，好检查关键词；
+    关键词都合格以后再写第二遍（jumps），把正文里的关键词变成跳转。"""
+    pkg.formulas, pkg.dead_links, pkg.remote_images = [], [], []
+    pkg.links, pkg.linked, pkg.sections, pkg.paras, pkg.paras_linked = [], set(), set(), 0, 0
+    pkg.key_re = None
+    if jumps and pkg.keys:
+        pkg.key_re = re.compile("|".join(re.escape(k) for k in sorted(pkg.keys, key=len, reverse=True)), re.IGNORECASE)
     for doc in pkg.docs:
-        doc.seen, doc.body, doc.renderer.open = 0, "", []
+        doc.seen, doc.body, doc.renderer.open, doc.renderer.mute = 0, "", [], 0
+        for h in doc.heads:
+            h["body"] = ""
         doc.html = doc.renderer.blocks(doc.tokens, top=True)
 
 
@@ -515,10 +635,25 @@ def check_structure(pkg, problems):
             last = h["level"]
             if not h["title"]:
                 problems.error(where, "标题是空的")
-            label = h["nav"] or h["title"]
-            if width(label) > NAV_MAX:
-                problems.error(where, ("短标题" if h["nav"] else "标题") + "在目录里太长（最多 %d 个汉字，英文 %d 个字母）。%s" % (
-                    NAV_MAX, NAV_MAX * 2, "请再短一些" if h["nav"] else '请在标题后面加 {nav="短标题"}'))
+            limit = "最多 %d 个汉字，英文 %d 个字母" % (NAV_MAX, NAV_MAX * 2)
+            long = width(h["title"]) > NAV_LONG
+            nav, number = h["nav"], number_of(h["title"])
+            if h["made"] and width(h["title"]) > NAV_MAX:
+                problems.error(where, "这个标题是后来起的，直接起短一些（%s）" % limit)
+            elif nav is None:
+                if long:
+                    pkg.long_titles.append(h)
+            elif not long:
+                problems.error(where, "这个标题不算长（超过 %d 个汉字、英文 %d 个字母才算），不用写 nav，把它去掉。目录里写不下时会自己换行" % (
+                    NAV_LONG, NAV_LONG * 2))
+            elif not nav[len(number):].strip() if nav.startswith(number) else not nav.strip():
+                problems.error(where, "短标题是空的" if not nav.strip() else "短标题「%s」只剩编号了" % nav)
+            elif width(nav) > NAV_MAX:
+                problems.error(where, "短标题「%s」还是太长（%s）。再删一些；删不出合适的就不写 nav" % (nav, limit))
+            elif number and number_of(nav) != number:
+                problems.error(where, "短标题「%s」丢了原标题开头的编号「%s」" % (nav, number))
+            elif not cut_from(nav, h["title"]):
+                problems.error(where, "短标题「%s」里有原标题没有的字。短标题只能从原标题里删字得来：不翻译，不换词，英文单词不拆开" % nav)
             section = (doc.body if h["level"] == 1 else h["body"]).lower()
             for k in h["key"]:
                 low = k.lower()
@@ -534,6 +669,27 @@ def check_structure(pkg, problems):
                         k, other["doc"].file, other["line"], other["title"]))
                 else:
                     keys[low] = h
+    pkg.keys = keys
+
+
+def check_links(pkg, problems):
+    """一个标题收到的跳转太多，说明它的关键词在这套文档里到处都是。超过上限就报错，并列出是哪些词带来的。"""
+    pkg.link_max = max(LINK_MIN, len(pkg.sections) // LINK_SHARE)
+    per = {}
+    for link in pkg.links:
+        got = per.setdefault(link["to"]["id"], {"head": link["to"], "count": 0, "by": {}})
+        got["count"] += 1
+        got["by"][link["key"]] = got["by"].get(link["key"], 0) + 1
+    pkg.link_top = max((g["count"] for g in per.values()), default=0)
+    pkg.link_targets = len(per)
+    for got in sorted(per.values(), key=lambda g: -g["count"]):
+        if got["count"] > pkg.link_max:
+            h = got["head"]
+            spelled = {k.lower(): k for k in h["key"]}
+            words = "、".join("「%s」%d 个" % (spelled.get(k, k), n) for k, n in sorted(got["by"].items(), key=lambda kv: -kv[1]))
+            problems.error("%s 第 %d 行「%s」" % (h["doc"].file, h["line"], h["title"]),
+                           "有 %d 个小节会跳到这个标题，超过上限 %d 个。这些跳转来自关键词：%s。去掉其中到处都出现的词" % (
+                               got["count"], pkg.link_max, words))
 
 
 # ---------- 和原文核对 ----------
@@ -653,17 +809,20 @@ def main():
 
     problems = Problems()
     pkg = load(args.package, problems)
+    out_dir = args.out or os.path.join(os.path.dirname(pkg.root), "site")
     if not problems.errors:
         parse(pkg, problems)
     if not problems.errors:
         collect(pkg, problems)
     if not problems.errors:
-        render(pkg, problems)
+        render(pkg, problems)                 # 第一遍：算出每个标题管的正文
         check_structure(pkg, problems)
         check_sources(pkg, problems)
+    if not problems.errors and pkg.keys:
+        render(pkg, problems, jumps=True)     # 第二遍：把正文里的关键词变成跳转
+        check_links(pkg, problems)
     result = None
     if not problems.errors and not args.check:
-        out_dir = args.out or os.path.join(os.path.dirname(pkg.root), "site")
         result = write(pkg, out_dir, args.images, args.force, problems)
 
     print("文档包：" + pkg.root)
@@ -671,6 +830,9 @@ def main():
         for e in problems.errors:
             print("错误：" + e)
         print("没有生成页面。共 %d 处错误。" % len(problems.errors))
+        old = os.path.join(out_dir, "index.html")
+        if not args.check and os.path.exists(old):
+            print("%s 是以前生成的，不是这一次的。" % old)
         return 1
     heads = [h for d in pkg.docs for h in d.heads]
     done = [f for f in pkg.formulas if f["ok"]]
@@ -681,19 +843,26 @@ def main():
         print("和原文一致：%s ← %s" % (names, source))
     for file, why in pkg.not_compared:
         print("没有和原文比：%s（%s）" % (file, why))
-    for f in pkg.formulas:
-        if not f["ok"]:
-            print("保留原码的公式：%s %s（%s）" % (f["doc"], f["source"], f["why"]))
-    for r in pkg.remote_images:
-        print("要联网才看得到的图：%s 里的 %s" % (r["doc"], r["url"]))
-    for d in pkg.dead_links:
-        print("没做成链接：%s 里指向 %s 的链接，页面上打不开，只留了字" % (d["doc"], d["url"]))
+    if pkg.links:
+        print("跳转：%d 处，指向 %d 个标题；%d 段里有 %d 段带跳转；一个标题最多收到 %d 个小节的跳转，上限 %d 个（有正文的小节 %d 个）" % (
+            len(pkg.links), pkg.link_targets, pkg.paras, pkg.paras_linked, pkg.link_top, pkg.link_max, len(pkg.sections)))
+    for h in pkg.long_titles:
+        print("没写短标题、目录拉到最宽也要换行的标题：%s「%s」" % (h["doc"].file, h["title"]))
     if result:
         out_file, embed, total = result
         print("图片：%s" % ("没有" if not pkg.images else "放进了网页文件里" if embed else "放在页面旁边的 images 文件夹里（加起来 %.1f MB）" % (total / 1048576)))
         print("页面：%s（%.0f KB）" % (out_file, os.path.getsize(out_file) / 1024))
     else:
         print("检查通过。")
+    # 下面这几种是做出来了、但和原文不完全一样的地方。交付时要原样告诉用户。
+    for r in pkg.remote_images:
+        print("未完成：%s「%s」里的图%s引用的是网上的地址，离线时看不到（%s）。" % (
+            r["doc"], r["head"], "「%s」" % brief(r["alt"]) if r["alt"].strip() else "", r["url"]))
+    for f in pkg.formulas:
+        if not f["ok"]:
+            print("未完成：%s「%s」里的公式 %s 没有排版，显示的是原来的代码（%s）。" % (f["doc"], f["head"], brief(f["source"], 60), f["why"]))
+    for d in pkg.dead_links:
+        print("未完成：%s「%s」里指向 %s 的链接在页面上打不开，只留了字。" % (d["doc"], d["head"], d["url"]))
     return 0
 
 
