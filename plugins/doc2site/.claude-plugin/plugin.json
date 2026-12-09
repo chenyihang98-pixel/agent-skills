@@ -1,0 +1,20 @@
+{
+  "name": "doc2site",
+  "version": "0.1.0",
+  "description": "Turn documents into a single-page reading site with a table of contents, search and keyword jumps.",
+  "author": {
+    "name": "chenyihang98-pixel",
+    "url": "https://github.com/chenyihang98-pixel"
+  },
+  "homepage": "https://github.com/chenyihang98-pixel/agent-skills/tree/main/plugins/doc2site",
+  "documentationUrl": "https://github.com/chenyihang98-pixel/agent-skills/blob/main/plugins/doc2site/README.md",
+  "supportUrl": "https://github.com/chenyihang98-pixel/agent-skills/issues",
+  "repository": "https://github.com/chenyihang98-pixel/agent-skills",
+  "license": "MIT",
+  "keywords": [
+    "documents",
+    "markdown",
+    "html",
+    "reading"
+  ]
+}

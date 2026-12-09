@@ -1,45 +1,52 @@
 <h3 align="center">
-  简体中文 &nbsp;|&nbsp; <a href="README.en.md">English</a> &nbsp;|&nbsp; <a href="README.ja.md">日本語</a>
+  <a href="README.zh-CN.md">简体中文</a> &nbsp;|&nbsp; English &nbsp;|&nbsp; <a href="README.ja.md">日本語</a>
 </h3>
 
 <h1 align="center">agent-skills</h1>
 
-<p align="center"><b>供智能体使用的 skill 合集，每个 skill 一个文件夹。</b></p>
+<p align="center"><b>A collection of skills for AI agents. One folder per skill.</b></p>
 
-Skill 是提供给智能体的一份说明，并附带所需的脚本和模板。智能体遇到对应的任务时读取说明，并按其执行。本仓库收录自制的 skill。
+A skill is a set of instructions for an agent, bundled with the scripts and templates it requires. When a matching task arises, the agent reads the instructions and follows them. This repository hosts the skills listed below.
 
-## Skill 列表
+## Skills
 
-| Skill | 用途 |
+| Skill | Description |
 |---|---|
-| [doc2site](plugins/doc2site/README.md) | 将文档生成为可离线打开的单页阅读网站。左侧为目录，支持搜索和关键词跳转，不改动原文 |
+| [doc2site](plugins/doc2site/README.md) | Converts documents into a single-page reading site that can be opened offline. Provides a table of contents, search and keyword jumps, and leaves the original text unchanged |
 
-点击名称查看详细介绍，包括使用方法、工作方式和已知问题。
+Select a name to view its documentation, including usage, design and known issues.
 
-## 安装
+## Installation
 
-每个 skill 可单独安装。在 Codex 中，将 `plugins/<名称>/skills/<名称>` 文件夹复制到 `~/.agents/skills/`，或复制到某个仓库的 `.agents/skills/`。
+Each skill can be installed separately.
 
-也可以将本仓库添加为插件源，再从中选择：
+In Claude Code, install a skill from this repository by name:
+
+```
+/plugin install <name> --marketplace chenyihang98-pixel/agent-skills
+```
+
+In Codex, copy the folder `plugins/<name>/skills/<name>` into `~/.agents/skills/`, or into `.agents/skills/` in a repository. Alternatively, add this repository as a plugin source and select skills from it:
 
 ```
 codex plugin marketplace add chenyihang98-pixel/agent-skills
 ```
 
-各 skill 的其他要求见其介绍页。
+Additional requirements of each skill are listed on its page.
 
-## 目录结构
+## Repository structure
 
 ```
-docs/                    演示页
+docs/                    demo pages
 plugins/
 └─ doc2site/
-   ├─ README.md          介绍
-   ├─ plugin.json        插件清单
-   ├─ skills/doc2site/   skill 本体：SKILL.md、脚本、模板、参考文档
-   └─ examples/          示例
+   ├─ README.md          documentation
+   ├─ .claude-plugin/    plugin manifest (Claude Code)
+   ├─ plugin.json        plugin manifest (Codex)
+   ├─ skills/doc2site/   the skill itself: SKILL.md, scripts, template, reference
+   └─ examples/          examples
 ```
 
-## 许可
+## License
 
-[MIT](LICENSE)。各 skill 附带的第三方组件，列于其文件夹中的 `THIRD-PARTY-NOTICES.md`。
+[MIT](LICENSE). Third-party components bundled with a skill are listed in `THIRD-PARTY-NOTICES.md` in that skill's folder.

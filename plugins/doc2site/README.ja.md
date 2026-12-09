@@ -1,5 +1,5 @@
 <h3 align="center">
-  <a href="README.md">简体中文</a> &nbsp;|&nbsp; <a href="README.en.md">English</a> &nbsp;|&nbsp; 日本語
+  <a href="README.zh-CN.md">简体中文</a> &nbsp;|&nbsp; <a href="README.md">English</a> &nbsp;|&nbsp; 日本語
 </h3>
 
 <h1 align="center">doc2site</h1>
@@ -44,7 +44,7 @@ PDF、Word、Markdown、またはチャットに貼り付けたテキストを�
 - [RAG とは何か：LLM に資料を調べさせてから答えさせる仕組み](https://qiita.com/CHEN98/items/0b2d40fc46bd567a5582)
 - [プロンプトの基本構造とプロンプトエンジニアリングの変遷](https://qiita.com/CHEN98/items/6a1dbe39d5b95e5b9965)
 - [MCP とは何か](https://qiita.com/CHEN98/items/578b188526aa853b73e4)
-- [AI エージェントとは？仕組みから Agent Skills までわかりやすく解説](https://qiita.com/CHEN98/items/c8bb47f0b0aabcffdb92)
+- [AI エージェントと Agent Skills の基礎を徹底解説](https://qiita.com/CHEN98/items/c8bb47f0b0aabcffdb92)
 
 ## しくみ
 
@@ -55,13 +55,17 @@ PDF、Word、Markdown、またはチャットに貼り付けたテキストを�
 
 ページのコードはエージェントが記述しないため、同じパッケージからは常に同じページが生成されます。原文が Markdown またはプレーンテキストの場合、スクリプトはパッケージと原文を 1 文字ずつ照合し、差異があれば生成を中止します。
 
-パッケージの形式は [references/package.md](skills/doc2site/references/package.md) に記載しています（中国語）。
+パッケージの形式は [references/package.md](skills/doc2site/references/package.md) に記載しています（英語）。
 
 ## インストール
 
-Codex の場合、`plugins/doc2site/skills/doc2site` フォルダーを `~/.agents/skills/`、またはリポジトリ内の `.agents/skills/` にコピーします。
+Claude Code の場合、本リポジトリからプラグインをインストールします。
 
-本リポジトリをプラグインの配布元として追加することもできます。
+```
+/plugin install doc2site --marketplace chenyihang98-pixel/agent-skills
+```
+
+Codex の場合、`plugins/doc2site/skills/doc2site` フォルダーを `~/.agents/skills/`、またはリポジトリ内の `.agents/skills/` にコピーします。本リポジトリをプラグインの配布元として追加することもできます。
 
 ```
 codex plugin marketplace add chenyihang98-pixel/agent-skills
@@ -71,7 +75,13 @@ Python 3.10 以降が必要です。ほかの依存関係は不要で、生成�
 
 ## 使い方
 
-エージェントに「この資料をサイトにして」と依頼するか、`$doc2site` と入力します。
+エージェントに、普段の言葉で依頼します。名前を指定して呼び出すこともできます。Claude Code では `/doc2site:doc2site`、Codex では `$doc2site` と入力します。
+
+依頼の例：
+
+- フォルダーに複数の Markdown ファイルがある場合：「この資料をサイトにして」
+- 長い文章をチャットに貼り付けた場合：「次の文章を、検索できるページにまとめて」
+- 別の言語で依頼する場合：“Make a site from these docs.”。ページの画面表記は、依頼に使用した言語に合わせて表示されます
 
 パッケージを手作業で作成し、スクリプトを直接実行することもできます。[examples/skill-intro](examples/skill-intro) はそのサンプルです。リポジトリのルートで次のコマンドを実行します。
 
@@ -85,8 +95,15 @@ python plugins/doc2site/skills/doc2site/scripts/build.py plugins/doc2site/exampl
 - 数式の表示品質は、端末にインストールされている数式フォントに依存します
 - PDF と Word はエージェントが読み取るため、精度はエージェントの能力に依存します。この部分は原文との照合ができません
 - 古いブラウザーでは数式を表示できません
-- `SKILL.md` とスクリプトのメッセージは中国語で記述されています
+
+## 実行内容とアクセス範囲
+
+本プラグインに含まれるのはスキル 1 つのみです。フック、MCP サーバー、コマンド、サブエージェントは含みません。
+
+- **スクリプト**：エージェントが、ローカルの Python で `skills/doc2site/scripts/build.py` を実行します。スクリプトは、パッケージと `site.json` で指定された原文ファイルを読み取り、出力フォルダーに `index.html` を書き出します。画像の合計が 15 MB を超える場合は、`images/` フォルダーも書き出します。使用するのは Python の標準ライブラリと、[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) に記載した同梱ライブラリ 2 つのみです。ネットワークへのアクセスや、ほかのプログラムの起動は行いません。
+- **エージェント**：スキルの指示に従い、ユーザーが指定した文書を読み取り、その隣の `doc2site-out` フォルダーにパッケージとページを書き出します。文書が画像を URL で参照している場合、可能であればその画像をパッケージにダウンロードします。それ以外のダウンロードや、外部サービスへのデータ送信を、スキルが指示することはありません。
+- **生成されたページ**：静的な HTML ファイルです。外部のリソースは読み込みません。ただし、原文が URL で参照しており、ダウンロードできなかった画像は例外です。表示設定（テーマ、文字サイズ、目次の幅と表示状態）は、ブラウザーのローカルストレージに保存されます。
 
 ## ライセンス
 
-[MIT](../../LICENSE)。同梱するサードパーティ製コンポーネントは [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) に記載しています。
+[MIT](LICENSE)。同梱するサードパーティ製コンポーネントは [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) に記載しています。

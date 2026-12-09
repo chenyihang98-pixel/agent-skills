@@ -1,5 +1,5 @@
 <h3 align="center">
-  <a href="README.md">简体中文</a> &nbsp;|&nbsp; <a href="README.en.md">English</a> &nbsp;|&nbsp; 日本語
+  <a href="README.zh-CN.md">简体中文</a> &nbsp;|&nbsp; <a href="README.md">English</a> &nbsp;|&nbsp; 日本語
 </h3>
 
 <h1 align="center">agent-skills</h1>
@@ -18,9 +18,15 @@
 
 ## インストール
 
-スキルは個別にインストールできます。Codex の場合、`plugins/<名前>/skills/<名前>` フォルダーを `~/.agents/skills/`、またはリポジトリ内の `.agents/skills/` にコピーします。
+スキルは個別にインストールできます。
 
-本リポジトリをプラグインの配布元として追加し、そこから選択することもできます。
+Claude Code の場合、名前を指定して本リポジトリからインストールします。
+
+```
+/plugin install <名前> --marketplace chenyihang98-pixel/agent-skills
+```
+
+Codex の場合、`plugins/<名前>/skills/<名前>` フォルダーを `~/.agents/skills/`、またはリポジトリ内の `.agents/skills/` にコピーします。本リポジトリをプラグインの配布元として追加し、そこから選択することもできます。
 
 ```
 codex plugin marketplace add chenyihang98-pixel/agent-skills
@@ -35,7 +41,8 @@ docs/                    デモページ
 plugins/
 └─ doc2site/
    ├─ README.md          紹介
-   ├─ plugin.json        プラグイン定義
+   ├─ .claude-plugin/    プラグイン定義（Claude Code）
+   ├─ plugin.json        プラグイン定義（Codex）
    ├─ skills/doc2site/   スキル本体：SKILL.md、スクリプト、テンプレート、参考資料
    └─ examples/          サンプル
 ```

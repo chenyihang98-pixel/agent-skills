@@ -1,0 +1,19 @@
+{
+  "name": "chen98-skills",
+  "owner": {
+    "name": "chenyihang98-pixel",
+    "url": "https://github.com/chenyihang98-pixel"
+  },
+  "metadata": {
+    "description": "Skills for AI agents, one plugin per skill."
+  },
+  "plugins": [
+    {
+      "name": "doc2site",
+      "source": "./plugins/doc2site",
+      "description": "Turn documents into a single-page reading site with a table of contents, search and keyword jumps.",
+      "category": "productivity",
+      "keywords": ["documents", "markdown", "html", "reading"]
+    }
+  ]
+}
