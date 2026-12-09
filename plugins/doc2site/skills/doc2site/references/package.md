@@ -1,6 +1,23 @@
-# 文档包的写法
+# The document package
 
-文档包是一个文件夹。`scripts/build.py` 只认这一种东西：检查它，再照着它生成页面。同一个文档包，每次生成的页面都一样。
+## Contents
+
+- [Overview](#overview)
+- [site.json](#sitejson)
+- [Documents](#documents)
+  - [Headings](#headings)
+  - [Annotations on headings](#annotations-on-headings)
+  - [Short titles](#short-titles)
+  - [Jumps](#jumps)
+  - [Body](#body)
+  - [Images](#images)
+  - [Formulas](#formulas)
+- [What the script checks](#what-the-script-checks)
+- [Running the script](#running-the-script)
+
+## Overview
+
+A document package is a folder. It is the only input `scripts/build.py` accepts: the script validates it and generates the page from it. The same package always produces the same page.
 
 ```
 package/
@@ -11,14 +28,14 @@ package/
    └─ fig1.png
 ```
 
-最简单的合格文档包：一个 `site.json`，加一份开头是一级标题的 Markdown 文件。
+The smallest valid package is a `site.json` and one Markdown file that begins with a level-1 heading.
 
 ## site.json
 
 ```json
 {
-  "title": "Skill 入门",
-  "lang": "zh-CN",
+  "title": "Introduction to skills",
+  "lang": "en",
   "docs": [
     { "file": "01-skill.md", "source": "../../notes/skill.md" },
     { "file": "02-plugin.md", "source": "../../notes/plugin.docx" },
@@ -27,145 +44,190 @@ package/
 }
 ```
 
-| 项 | 必须 | 写什么 |
+| Field | Required | Value |
 |---|---|---|
-| `title` | 是 | 网站的名字 |
-| `lang` | 是 | 页面上按钮文字的语言：`zh-CN`、`ja` 或 `en` |
-| `docs` | 是 | 文档的先后。每一项是文件名，或者是带 `file` 和 `source` 的一组 |
-| `source` | 否 | 这份文档出自哪个原文件。相对路径从文档包的文件夹算起，也可以写绝对路径 |
+| `title` | Yes | The name of the site |
+| `lang` | Yes | The language of the interface text on the page and of the script's output: `zh-CN`, `ja` or `en` |
+| `docs` | Yes | The order of the documents. Each item is a file name, or an object with `file` and `source` |
+| `source` | No | The original file the document comes from: the file the user provided, not a copy. It must be outside the package folder. A relative path is resolved from the package folder. An absolute path is also accepted |
 
-`source` 是 `.md`、`.markdown`、`.txt` 时，脚本拿它和文档包逐字比，对不上就报错。别的格式比不了，脚本会在输出里写明没有比。几份文档写了同一个 `source` 时，按 `docs` 里的先后接起来再比。
+When `source` is a `.md`, `.markdown` or `.txt` file, the script compares it with the package character by character and reports an error if they differ. Other formats cannot be compared, and the output states that no comparison was made. When several documents have the same `source`, they are joined in the order of `docs` and then compared.
 
-## 文档
+A `source` that points to a file inside the package folder is an error, whatever its format: a document compared with a file in the package would always match.
 
-- 一份文档一个文件，扩展名 `.md`，UTF-8 编码
-- 文件名随意，建议以序号开头
-- 写法是标准的 Markdown
+## Documents
 
-### 标题
+- One file per document, with the extension `.md`, encoded in UTF-8
+- Any file name is accepted. A leading sequence number is recommended
+- The syntax is standard Markdown
 
-- 开头是一个一级标题 `# 名字`，整个文件只有这一个。它是目录里的一级栏目
-- 小标题从 `##` 开始，一级一级往下，不跳级，最深到 `######`
-- 标题都写成单独一行、以 `#` 开头的样子。不用下面画 `===` 或 `---` 的写法，也不写在列表、引用里面
+### Headings
 
-### 标题上的标注
+- A file begins with one level-1 heading, `# Name`, and has no other level-1 heading. It becomes a top-level entry in the table of contents
+- Subheadings start at `##` and go down one level at a time without skipping a level, to `######` at the deepest
+- Every heading is written on its own line, beginning with `#`. Do not use the form underlined with `===` or `---`, and do not write headings inside lists or quotations
 
-写在标题那一行的末尾，用花括号包起来，里面最多三样，用空格隔开：
+### Annotations on headings
+
+Annotations are written at the end of the heading line, inside braces. There are at most three, separated by spaces:
 
 ```markdown
 ## plugin.json {key="plugin.json"}
-## SKILL.md 写多长，什么时候拆到别的文件里 {nav="写多长"}
-## 缓存 {made key="缓存"}
+## How long SKILL.md should be, and when to move content into other files under references/ {nav="How long SKILL.md should be"}
+## Caching {made key="Caching"}
 ```
 
-| 标注 | 意思 | 规矩 |
+| Annotation | Meaning | Rules |
 |---|---|---|
-| `key="词1\|词2"` | 跳转的关键词。正文里出现这些词，脚本把它变成跳到这个标题的链接 | 必须是这个标题里的字；至少两个字符；一个词只能写在一个标题上；跳到这个标题的小节不能超过上限 |
-| `nav="短标题"` | 目录里显示的短标题 | 只有超过 24 个汉字的标题才写；从原标题里只删不换得来；开头的编号留着；自己不超过 14 个汉字 |
-| `made` | 这个标题原文里没有，是整理时起的 | 标题自己不超过 14 个汉字，不写 `nav`；`key` 还必须在这一节的原文里出现过 |
+| `key="term1\|term2"` | Keywords for jumps. Where the body contains one of these terms, the script turns it into a link to this heading | Must be text from this heading. At least two characters. A term may be written on one heading only. The number of sections that jump to this heading must not exceed the limit |
+| `nav="short title"` | The short title shown in the table of contents | Only for a heading whose width is more than 48. Made from the heading by deletion only. A number at the start is kept. Its own width is at most 28. Width counts every character, spaces included: see “Short titles” |
+| `made` | The heading is not in the original and was added during organizing | The width of the heading is at most 28, spaces included, and it has no `nav`. Each `key` must also appear in the original text of its section |
 
-去掉花括号，剩下的就是原来的标题。带 `made` 的标题整行都是后加的。除此之外，文档里的字都是原文。
+Without the braces, what remains is the original heading. A heading with `made` is an added line as a whole. Everything else in a document is original text.
 
-### 短标题
+### Short titles
 
-宽度这样算：汉字、假名、全角符号算 1，英文字母、数字、半角符号算半个。
+#### Width
 
-目录里显示的是原标题，写不下时自己换行。目录默认的宽度一行放 13 个汉字左右，拉到最宽放 25 个左右。
+The limits for headings and short titles are widths. The width of a text is counted over the text as it is displayed: without the `#` marks, without the annotation in braces, and without Markdown marks such as `**` or backticks. A run of spaces is one space.
 
-标题超过 24 个汉字（英文 48 个字母）才算长，才可以写 `nav`。`nav` 只能从原标题里删字得来，脚本这样查：
+| Character | Counts |
+|---|---|
+| A CJK character, a kana, or a full-width symbol or punctuation mark (`，` `：` `（`) | 2 |
+| Any other character: a Latin letter, a digit, a space, a half-width punctuation mark or symbol | 1 |
 
-- 把原标题和 `nav` 都拆成小块：汉字、假名、标点各算一块，英文单词和一串数字整个算一块，空白不算。`nav` 的每一块都要在原标题里，先后也一样
-- 原标题开头有编号的（`2.3`、`2.3.1`、`5.`、`(1)`、`①`、`第 2 章`），`nav` 开头要是同一个编号，编号后面还要有字
-- `nav` 自己不超过 14 个汉字（英文 28 个字母）
+Spaces are counted. For text with no character from the first row, the width is the length of the text as a string, spaces included (`len(text)` in Python).
+
+The script decides between the two rows by the Unicode East Asian Width property of each character: Wide and Fullwidth characters count 2, and every other character counts 1.
+
+| Text | Width | How it adds up |
+|---|---|---|
+| `What is a token in an LLM?` | 26 | 19 letters, 6 spaces, 1 question mark |
+| `prompts and prompt engineering` | 30 | 27 letters, 3 spaces |
+| `4.4 Reinforcement learning with a reward model` | 46 | 37 letters, 2 digits, 6 spaces, 1 full stop |
+| `2.3 上下文窗口` | 14 | `2.3` is 3, the space is 1, the five CJK characters are 10 |
+| `トークンとは何か` | 16 | eight kana and CJK characters, 2 each |
+
+The script measures every heading and every `nav` in this way. Wherever a width decides something, its output gives the value it measured. The script's measurement decides, not a count made by eye.
+
+#### Which headings may have `nav`
+
+The table of contents shows the original heading and wraps it when it does not fit. How much fits on one line depends on the level of the heading and on its letters: a width of roughly 24 to 29 at the default setting, and roughly 48 to 56 at the widest.
+
+A heading is long, and may have `nav`, only when its width is more than 48. A heading whose width is exactly 48 is not long. `nav` may only be made by deleting from the heading. The script checks this as follows:
+
+- The heading and `nav` are each split into pieces: every CJK character, kana and punctuation mark is one piece, and a Latin word or a run of digits is one piece as a whole. Whitespace is ignored in this comparison. Every piece of `nav` must be in the heading, in the same order and with the same capitalization
+- When the heading begins with a number (`2.3`, `2.3.1`, `5.`, `(1)`, `①`, `第 2 章`), `nav` must begin with the same number, followed by text
+- The width of `nav` itself is at most 28, spaces included. A `nav` whose width is exactly 28 is accepted
 
 ```markdown
-# LLM 的 Token 是什么？从工作原理到 API 费用和成本削减，通俗讲解 {nav="LLM 的 Token 是什么"}
+# What is a token in an LLM? A plain explanation, from how it works to API pricing and cost reduction {nav="What is a token in an LLM?"}
 ```
 
-`{nav="Token 与 API 费用"}` 不合格：原标题里没有「与」。
+The heading has a width of 99 and the short title a width of 26.
 
-长而没有写 `nav` 的标题不算错。目录里显示完整的标题，拉到最宽也要换行，脚本的输出里会列出来。
+`{nav="Tokens and API pricing"}` is not accepted: the heading does not contain the word “Tokens”.
 
-### 跳转
+`{nav="What is a token in an LLM? A plain"}` is not accepted: its width is 34, which is more than 28.
 
-脚本照着 `key` 给正文加跳转，规则是固定的：
+#### What the script reports
 
-- 长的词先认。英文和数字要是完整的词，夹在更长的词里不算，用 `.` 或 `-` 连着的复合词也不拆（`SKILL.md` 里的 `skill` 不算）
-- 标题、代码、表头、已有的链接里的字不动
-- 目标是当前这一节、它的上级，或者这份文档自己时不加
-- 同一个目标，一个小节里只加第一次
+A long heading without `nav` is not an error. The table of contents shows the full heading and wraps it. The script lists every such heading in its output, with the width it measured:
 
-一个标题最多收到多少个小节的跳转，有上限：有正文的小节数的十分之一，不低于 8 个。144 个标题、131 个小节有正文时，上限是 13 个。超过时脚本报错，并列出这些跳转各是哪个关键词带来的。几个关键词写在同一个标题上时，合起来算。
+```
+Long heading without nav (width 49, above 48): 06-mcp.md "The relationship between MCP and Function Calling"
+```
 
-### 正文
+For each heading in this list, add `nav` if deletion gives a short title that meets the rules in `SKILL.md`, and check again with `--check`. A heading for which it does not stays in the list.
 
-| 内容 | 写法 | 页面上 |
+A `nav` that is too long, a `nav` on a heading that is not long, and a heading with `made` that is too long are errors. Each error gives the measured width and the limit:
+
+```
+Error: 05-prompt.md line 1 "The basic structure of prompts and the evolution of prompt engineering": nav "prompts and prompt engineering" is still too long: its width is 30, above the limit of 28. Delete more, or omit nav if no suitable short form remains. Width counts every character, spaces and punctuation included: 1 each, and 2 for each CJK character, kana or full-width symbol
+```
+
+### Jumps
+
+The script adds jumps to the body from the `key` annotations, by fixed rules:
+
+- Longer terms are matched first. Latin letters and digits must form a complete word: a term inside a longer word does not match, and compounds joined by `.` or `-` are not split (`skill` does not match inside `SKILL.md`)
+- Text in headings, code, table headers and existing links is left alone
+- No jump is added when the target is the current section, one of its ancestors, or the current document itself
+- For each target, only the first occurrence in a section becomes a jump
+
+There is a limit on how many sections may jump to one heading: one tenth of the number of sections that have body text, and never less than 8. With 144 headings of which 131 have body text, the limit is 13. Above the limit the script reports an error and lists how many of these jumps each keyword produces. Keywords written on the same heading are counted together.
+
+### Body
+
+| Content | Syntax | On the page |
 |---|---|---|
-| 段落、粗体、斜体、删除线、行内代码 | 标准写法 | 照常显示 |
-| 列表，可以嵌套 | 标准写法 | 照常显示 |
-| 引用 | `>` | 照常显示 |
-| 表格 | 用竖线画的表格 | 太宽时横向滚动 |
-| 代码块 | 上下各一行三个反引号 | 原样显示，太长的行横向滚动 |
-| 图片 | `![说明](images/文件名)` | 放在白底上 |
-| 站外链接 | `[字](https://…)` | 在新窗口打开 |
-| 指向包里另一份文档 | `[字](02-yyy.md)` 或 `[字](02-yyy.md#小标题的文字)` | 变成页内跳转 |
-| 行内公式 | `$…$`，开头的 `$` 后面和结尾的 `$` 前面不留空白 | 排好版，点一下能看到原来的代码 |
-| 单独一行的公式 | 上下各一行 `$$`，公式在中间 | 同上 |
-| 真正的美元符号 | `\$`。像「从 $0.10 降到 $0.029」这样的价钱不写反斜杠也不会被当成公式，但写上最稳 | `$` |
-| 表格里的换行 | `<br>` | 换行 |
-| 用 HTML 写的图片 | `<img src="images/文件名" alt="说明" width="600">`，原文怎么写就怎么留 | 当成图片显示，`width`、`height` 照原样，别的属性不带进页面 |
-| 夹在正文里的其他 HTML 标签 | 原样写 | 当成文字显示，不执行 |
+| Paragraphs, bold, italics, strikethrough, inline code | Standard | Displayed as usual |
+| Lists, including nested lists | Standard | Displayed as usual |
+| Quotations | `>` | Displayed as usual |
+| Tables | Pipe tables | Scroll horizontally when too wide |
+| Code blocks | A line of three backticks above and below | Displayed unchanged. Long lines scroll horizontally |
+| Images | `![description](images/file-name)` | Placed on a white background |
+| External links | `[text](https://…)` | Open in a new window |
+| Links to another document in the package | `[text](02-yyy.md)` or `[text](02-yyy.md#text of the subheading)` | Become jumps within the page |
+| Inline formulas | `$…$`, with no whitespace after the opening `$` or before the closing `$` | Typeset. Clicking a formula shows its source |
+| Display formulas | A `$$` line above and below the formula | Same as above |
+| A real dollar sign | `\$`. Prices such as “from $0.10 to $0.029” are not taken for formulas even without the backslash, but writing it is the safest | `$` |
+| Line breaks inside tables | `<br>` | A line break |
+| Images written in HTML | `<img src="images/file-name" alt="description" width="600">`, kept as in the source | Displayed as an image. `width` and `height` are kept. Other attributes are not carried into the page |
+| Other HTML tags in the body | Written as they are | Displayed as text, not executed |
 
-脚本认不出的东西，原样当文字留着，不丢字。
+Anything the script does not recognize is kept as text. No text is dropped.
 
-### 图片
+### Images
 
-- 放在文档包里面，一般是 `images/` 文件夹，用相对路径引用
-- 能用的格式：PNG、JPEG、GIF、WebP、SVG、BMP、AVIF
-- 原文引用的是网上的图片地址时，可以保留。脚本的输出里会列出来，这些图要联网才看得到
-- 用 HTML 写的图片标签，单独一行（可以包在 `<p>`、`<div>` 里）或者夹在一句话里时，按图片处理，规矩同上。和别的文字混在一块 HTML 里、或者包在链接 `<a>` 里时不认，原样当文字显示
+- Images are placed inside the package, normally in the `images/` folder, and referenced by relative paths
+- Accepted formats: PNG, JPEG, GIF, WebP, SVG, BMP, AVIF
+- When the source references an image by a web address, the address may be kept. The script lists these images in its output. They are visible only with a network connection
+- An image tag written in HTML is treated as an image, under the same rules, when it stands on its own line (it may be wrapped in `<p>` or `<div>`) or inside a sentence. It is not recognized when it is mixed with other text in one block of HTML or wrapped in a link `<a>`. In those cases it is displayed as text
 
-图片加起来不超过 15 MB 时，脚本把它们放进网页文件里，页面是一个文件。超过时放在页面旁边的 `images/` 文件夹里。也可以用 `--images embed` 或 `--images folder` 指定。
+When the images total 15 MB or less, the script embeds them in the page file, and the page is a single file. Above that, they are placed in an `images/` folder next to the page. `--images embed` and `--images folder` select either behaviour explicitly.
 
-### 公式
+### Formulas
 
-脚本用一个转换程序把公式代码转成浏览器能直接显示的样子。只有同时满足这几条才转：
+The script uses a converter to turn formula code into a form browsers display directly. A formula is converted only when all of the following hold:
 
-- 用到的命令和环境，转换程序全都认得
-- 没有自定义命令（`\newcommand`、`\def` 这类）
-- 转换程序没有报错，转出来的结果里也没有漏出没处理的命令
+- The converter knows every command and environment the formula uses
+- The formula defines no custom commands (`\newcommand`, `\def` and the like)
+- The converter reports no error, and the result contains no unprocessed command
 
-不满足时，页面上保留原来的公式代码，脚本的输出里会列出是哪一个、为什么。这不算错误。
+Otherwise the page keeps the original formula code, and the script's output lists the formula and the reason. This is not an error.
 
-认得的环境只有矩阵那一类：`matrix`、`pmatrix`、`bmatrix`、`Bmatrix`、`vmatrix`、`Vmatrix`、`smallmatrix`、`array`、`cases`、`align`、`split`、`substack`。`aligned`、`gather`、`equation` 这些不认，会保留原码。
+The only environments known are the matrix family: `matrix`, `pmatrix`, `bmatrix`, `Bmatrix`, `vmatrix`, `Vmatrix`, `smallmatrix`, `array`, `cases`, `align`, `split`, `substack`. `aligned`, `gather`, `equation` and others are not known, and such formulas keep their source.
 
-## 脚本检查什么
+## What the script checks
 
-下面任何一条不满足，脚本打印「错误」，不生成页面。
+If any of the following does not hold, the script prints error lines and does not generate the page.
 
-- `site.json` 能读，`title`、`lang`、`docs` 都有，`lang` 是三种之一
-- `docs` 里的文件都在，都是 UTF-8 编码，没有重复
-- 每份文档开头是一个一级标题，而且只有一个
-- 小标题没有跳级
-- `nav` 只写在超长的标题上，是从原标题里删字得来的，编号还在，自己不超长
-- 带 `made` 的标题自己不超长
-- 每个 `key` 都是它那个标题里的字，至少两个字符，没有两个标题用同一个
-- 带 `made` 的标题，`key` 在这一节的原文里出现过
-- 跳到同一个标题的小节不超过上限
-- 图片都在文档包里，格式浏览器能显示
-- 写了 `source` 而且是文本文件的，和原文逐字一致
+- `site.json` can be read and has `title`, `lang` and `docs`. `lang` is one of the three values
+- Every file in `docs` exists, is encoded in UTF-8, and is listed once
+- Every document begins with one level-1 heading and has no other
+- No heading level is skipped
+- `nav` is written only on a heading whose width is more than 48, is made from the heading by deletion, keeps the number, and has a width of at most 28
+- A heading with `made` has a width of at most 28
+- Every `key` is text from its heading, has at least two characters, and is not used by two headings
+- On a heading with `made`, every `key` appears in the original text of its section
+- The number of sections that jump to one heading does not exceed the limit
+- Every image is inside the package, in a format browsers can display
+- No `source` points to a file inside the package folder
+- A document with a text-file `source` matches it character by character
 
-和原文逐字比的时候，这些不算差别：标题上的标注、带 `made` 的标题、标题前面 `#` 的个数、空白和换行、图片和链接的地址、`\$` 和 `$`、公式的 `\(…\)` 和 `$…$`。
+The following are not counted as differences in the comparison with the source: annotations on headings, headings with `made`, the number of `#` before a heading, whitespace and line breaks, the addresses of images and links, `\$` versus `$`, and `\(…\)` versus `$…$` for formulas.
 
-## 运行
+## Running the script
 
 ```
-python scripts/build.py <文档包文件夹> [-o 输出文件夹] [--force] [--images auto|embed|folder] [--check]
+python scripts/build.py <package folder> [-o output folder] [--force] [--images auto|embed|folder] [--check]
 ```
 
-- 不写 `-o` 时，页面放在文档包旁边的 `site/` 文件夹里
-- 输出文件夹里已经有 `index.html` 时不覆盖，加 `--force` 才覆盖
-- `--check` 只检查，不生成
-- 输出里以「未完成：」开头的行，是做出来了、但和原文不完全一样的地方：引用网上地址的图、没有排版的公式、打不开而只留了字的链接。交付时原样告诉用户
-- 没有生成页面时，输出文件夹里如果还有以前的 `index.html`，输出里会写明它不是这一次的
-- 需要 Python 3.10 以上，不联网，不用装别的东西
+- Without `-o`, the page is written to a `site/` folder next to the package
+- An `index.html` already in the output folder is not overwritten unless `--force` is given
+- `--check` validates only and generates nothing
+- The output is printed in the language of `lang`: English, Chinese or Japanese. Messages printed before `lang` has been read are in English
+- Lines beginning with `Incomplete:` (`未完成：` in Chinese, `未完了：` in Japanese) describe places where the page was generated but differs from the original: images referenced by a web address, formulas left untypeset, and links that cannot be opened and are kept as text only. Pass these lines to the user unchanged on delivery
+- When no page is generated and the output folder still holds an earlier `index.html`, the output states that it is not from this run
+- Python 3.10 or later is required. The script does not use the network and needs nothing else installed

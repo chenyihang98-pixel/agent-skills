@@ -583,22 +583,36 @@ article a[href^="#"]:hover { text-decoration-color: var(--jump); }
 
   var seek = $("seek"), q = $("q"), found = $("found"), hits = [], seekFrom = null;
   $("seek-name").textContent = $("brand").textContent;
+  /* 词 t 在这一块里从 from 往后第一次出现的位置，没有就是 -1。
+     用拉丁、希腊、西里尔字母开头的词只从词头找：搜 rot 找不到 Protocol 中间的那三个字母。
+     词头是前面不挨着字母的地方，或者小写后面接大写的地方（ChatGPT 里的 GPT）。
+     汉字、假名、数字开头的词，出现在哪里都算。 */
+  var LETTER = /[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u0370-\u03FF\u0400-\u052F]/;
+  function spot(b, t, from) {
+    var word = LETTER.test(t.charAt(0));
+    for (var i = b.low.indexOf(t, from); i >= 0; i = b.low.indexOf(t, i + 1)) {
+      if (!word || i === 0) return i;
+      var p = b.text.charAt(i - 1), c = b.text.charAt(i);
+      if (!LETTER.test(p) || (p !== p.toUpperCase() && c !== c.toLowerCase())) return i;
+    }
+    return -1;
+  }
   function snippet(b, terms) {
-    var at = b.low.indexOf(terms[0]), from = Math.max(0, at - 28), s = b.text.slice(from, from + 120), low = s.toLowerCase(), marks = [];
-    terms.forEach(function (t) { for (var i = low.indexOf(t); i >= 0; i = low.indexOf(t, i + t.length)) marks.push([i, i + t.length]); });
+    var from = Math.max(0, spot(b, terms[0], 0) - 28), to = from + 120, marks = [];
+    terms.forEach(function (t) { for (var i = spot(b, t, from); i >= 0 && i + t.length <= to; i = spot(b, t, i + t.length)) marks.push([i, i + t.length]); });
     marks.sort(function (x, y) { return x[0] - y[0]; });
-    var out = from ? "…" : "", pos = 0;
+    var out = from ? "…" : "", pos = from;
     marks.forEach(function (m) {
       if (m[0] < pos) return;
-      out += esc(s.slice(pos, m[0])) + "<mark>" + esc(s.slice(m[0], m[1])) + "</mark>";
+      out += esc(b.text.slice(pos, m[0])) + "<mark>" + esc(b.text.slice(m[0], m[1])) + "</mark>";
       pos = m[1];
     });
-    return out + esc(s.slice(pos)) + (from + 120 < b.text.length ? "…" : "");
+    return out + esc(b.text.slice(pos, to)) + (to < b.text.length ? "…" : "");
   }
   function search() {
     var terms = q.value.toLowerCase().split(/\s+/).filter(Boolean);
     seek.classList.toggle("has", terms.length > 0);
-    hits = terms.length ? blocks.filter(function (b) { return terms.every(function (t) { return b.low.indexOf(t) >= 0; }); }) : [];
+    hits = terms.length ? blocks.filter(function (b) { return terms.every(function (t) { return spot(b, t, 0) >= 0; }); }) : [];
     var html = "";
     if (terms.length) {
       html = '<p class="sum">' + (!hits.length ? T.none : hits.length > 60 ? T.first.replace("#", 60) : T.count.replace("#", hits.length)) + "</p>";

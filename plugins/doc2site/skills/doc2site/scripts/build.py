@@ -21,7 +21,7 @@ import unicodedata
 from urllib.parse import unquote
 
 if sys.version_info < (3, 10):
-    print("错误：需要 Python 3.10 以上，现在是 " + sys.version.split()[0])
+    print("Error: Python 3.10 or later is required; this is " + sys.version.split()[0])
     sys.exit(2)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,8 +45,8 @@ from latex2mathml.symbols_parser import convert_symbol  # noqa: E402
 
 SHELL = os.path.join(HERE, "..", "assets", "shell.html")
 LANGS = ("zh-CN", "ja", "en")
-NAV_MAX = 14          # 短标题和后来起的标题最多这么宽（汉字算 1，英文字母算半个）：目录默认的宽度下一行放得下
-NAV_LONG = 24         # 标题超过这么宽才算长、才可以写短标题：目录拉到最宽，一行也放不下
+NAV_MAX = 28          # 短标题和后来起的标题最多这么宽（数法见 width）：目录默认的宽度下大致是一行
+NAV_LONG = 48         # 标题超过这么宽才算长、才可以写短标题：目录拉到最宽，文档名那一级也大致放不下一行
 KEY_MIN = 2           # 关键词至少两个字符
 LINK_MIN = 8          # 一个标题最多收到多少个小节的跳转：有正文的小节数的十分之一，
 LINK_SHARE = 10       # 但不低于 8 个
@@ -58,6 +58,232 @@ IMAGE_TYPES = {
 TEXT_SOURCES = (".md", ".markdown", ".txt")
 
 
+# ---------- 打印用的语言 ----------
+# 脚本打印的字跟着 site.json 的 lang 走，这样「未完成」这些行可以原样交给用户。读到 lang 之前用英文。
+# 代码里写的是英文，下面是对应的中文和日文。
+LANG = "en"
+TEXTS = {
+    ": ":
+        ("：",
+         "："),
+    ", ":
+        ("、",
+         "、"),
+    '%s line %d "%s"':
+        ("%s 第 %d 行「%s」",
+         "%s %d 行目「%s」"),
+    "unsupported environment %s":
+        ("用了不认识的环境 %s",
+         "未対応の環境 %s"),
+    "unsupported command %s":
+        ("用了不认识的命令 %s",
+         "未対応のコマンド %s"),
+    "an alignment & without an environment":
+        ("有对齐用的 & 却没有环境",
+         "環境なしで位置揃えの & が使われています"),
+    "unbalanced braces":
+        ("花括号不成对",
+         "波かっこが対応していません"),
+    "the converter raised %s":
+        ("转换程序报错 %s",
+         "変換プログラムのエラー %s"),
+    "the converted result contains unprocessed code":
+        ("转出来的结果里漏出了没处理的东西",
+         "変換結果に未処理のコードが残っています"),
+    "Images must be files in the package's images folder; image data cannot be written directly into a document":
+        ("图片要放在文档包的 images 文件夹里，不能把图片的内容直接写在文档里",
+         "画像は文書パッケージの images フォルダーに置いてください。画像のデータを文書に直接書くことはできません"),
+    "The image must be inside the package: %s":
+        ("图片必须在文档包里面：%s",
+         "画像は文書パッケージの中に置いてください：%s"),
+    "Image not found: %s":
+        ("找不到图片 %s",
+         "画像が見つかりません：%s"),
+    "Browsers cannot display this image format (%s). Convert it to PNG: %s":
+        ("浏览器显示不了这种图片（%s），请转成 PNG：%s",
+         "この形式の画像（%s）はブラウザーで表示できません。PNG に変換してください：%s"),
+    "no extension":
+        ("没有扩展名",
+         "拡張子なし"),
+    "Package not found: %s":
+        ("找不到文档包 %s",
+         "文書パッケージが見つかりません：%s"),
+    "This file is not in the package":
+        ("文档包里没有这个文件",
+         "文書パッケージにこのファイルがありません"),
+    "Cannot be read: %s":
+        ("读不了：%s",
+         "読み取れません：%s"),
+    "The top level must be an object (a pair of braces)":
+        ("最外层应该是一对花括号",
+         "最上位はオブジェクト（波かっこ）にしてください"),
+    "title (the site name) is missing":
+        ("title（网站的名字）没有写",
+         "title（サイト名）がありません"),
+    "lang (the interface language) must be zh-CN, ja or en; it is %s":
+        ("lang（界面语言）要写 zh-CN、ja 或 en，现在是 %s",
+         "lang（画面の言語）は zh-CN、ja、en のいずれかにしてください。現在の値：%s"),
+    "docs (the order of the documents) must be a non-empty list":
+        ("docs（文档的先后）要是一个不空的列表",
+         "docs（文書の順序）は空でないリストにしてください"),
+    "Item %d of docs has no file name":
+        ("docs 的第 %d 项没有写文件名",
+         "docs の %d 番目にファイル名がありません"),
+    "%s appears twice in docs":
+        ("docs 里 %s 写了两次",
+         "docs に %s が 2 回あります"),
+    "Not encoded in UTF-8":
+        ("不是 UTF-8 编码",
+         "UTF-8 ではありません"),
+    "The headings could not be identified reliably. Write every heading on its own line starting with #, not inside a list or a quotation":
+        ("标题认不准。标题请都写成单独一行、以 # 开头的样子，不要写在列表或引用里面",
+         "見出しを正しく認識できません。見出しはすべて # で始まる独立した行に書き、リストや引用の中には書かないでください"),
+    "The document must begin with one level-1 heading (# Document name)":
+        ("开头要是一个一级标题（# 文档的名字）",
+         "先頭はレベル 1 の見出し（# 文書名）にしてください"),
+    "Only one level-1 heading is allowed. One document per file: split the file into one file per level-1 heading":
+        ("一级标题只能有一个。一份文档一个文件，有几个就拆成几个文件",
+         "レベル 1 の見出しは 1 つだけです。1 文書 1 ファイルとし、複数ある場合はその数だけファイルを分けてください"),
+    "A heading level is skipped: the previous heading is level %d and this one is level %d":
+        ("标题跳级了：上一个是 %d 级，这一个是 %d 级",
+         "見出しのレベルが飛んでいます：直前はレベル %d、この見出しはレベル %d です"),
+    "The heading is empty":
+        ("标题是空的",
+         "見出しが空です"),
+    "Width counts every character, spaces and punctuation included: 1 each, and 2 for each CJK character, kana or full-width symbol":
+        ("宽度是每个字符都算，空格和标点也算：一个算 1，汉字、假名、全角符号一个算 2",
+         "幅はすべての文字を数えます。空白と記号も含めて 1 文字につき 1、漢字・かな・全角記号は 1 文字につき 2 です"),
+    "This heading was added during organizing. Its width is %d, above the limit of %d: make it shorter. %s":
+        ("这个标题是后来起的，宽 %d，超过上限 %d，直接起短一些。%s",
+         "この見出しは整理時に付けたものです。幅は %d で、上限の %d を超えています。短くしてください。%s"),
+    "This heading is not long: its width is %d, and only a heading wider than %d counts as long. Remove nav: a heading that does not fit in the table of contents wraps by itself. %s":
+        ("这个标题不算长：宽 %d，超过 %d 才算。不用写 nav，把它去掉。目录里写不下时会自己换行。%s",
+         "この見出しは長くありません。幅は %d で、%d を超えるものが対象です。nav を削除してください。目次に収まらない見出しは自動で折り返されます。%s"),
+    "nav is empty":
+        ("短标题是空的",
+         "nav が空です"),
+    'nav "%s" contains only the number':
+        ("短标题「%s」只剩编号了",
+         "nav「%s」は番号だけです"),
+    'nav "%s" is still too long: its width is %d, above the limit of %d. Delete more, or omit nav if no suitable short form remains. %s':
+        ("短标题「%s」还是太长：宽 %d，超过上限 %d。再删一些；删不出合适的就不写 nav。%s",
+         "nav「%s」はまだ長すぎます。幅は %d で、上限の %d を超えています。さらに削るか、適切な形にならない場合は nav を書かないでください。%s"),
+    'nav "%s" has lost the number "%s" at the start of the heading':
+        ("短标题「%s」丢了原标题开头的编号「%s」",
+         "nav「%s」に見出しの先頭の番号「%s」がありません"),
+    'nav "%s" contains text that is not in the heading. nav may only be made by deleting from the heading: no translation, no substitution, no splitting of words':
+        ("短标题「%s」里有原标题没有的字。短标题只能从原标题里删字得来：不翻译，不换词，英文单词不拆开",
+         "nav「%s」に見出しにない文字があります。nav は見出しから文字を削って作ります。翻訳、言い換え、英単語の分割はできません"),
+    'Keyword "%s" is too short: at least %d characters':
+        ("关键词「%s」太短，至少 %d 个字符",
+         "キーワード「%s」が短すぎます。%d 文字以上にしてください"),
+    'Keyword "%s" is not part of this heading':
+        ("关键词「%s」不是这个标题里的字",
+         "キーワード「%s」はこの見出しに含まれていません"),
+    'This heading was added during organizing, and keyword "%s" does not appear in the original text of its section':
+        ("这个标题是后来起的，关键词「%s」在这一节的原文里没有出现过",
+         "この見出しは整理時に付けたものですが、キーワード「%s」はこの節の原文に出てきません"),
+    'Keyword "%s" is also used by %s line %d "%s". A keyword may be written on only one heading':
+        ("关键词「%s」和 %s 第 %d 行「%s」重复了。一个词只能写在一个标题上",
+         "キーワード「%s」は %s %d 行目「%s」と重複しています。1 つの語は 1 つの見出しにしか書けません"),
+    '"%s" %d':
+        ("「%s」%d 个",
+         "「%s」%d 個"),
+    "%d sections would jump to this heading, above the limit of %d. The jumps come from these keywords: %s. Remove the ones that appear everywhere":
+        ("有 %d 个小节会跳到这个标题，超过上限 %d 个。这些跳转来自关键词：%s。去掉其中到处都出现的词",
+         "%d 個の節からこの見出しへジャンプすることになり、上限の %d 個を超えています。キーワード別の内訳：%s。どこにでも出てくる語を外してください"),
+    "The source %s is inside the package. Point source at the original file the user provided, outside the package folder":
+        ("原文 %s 在文档包里面。source 要写用户给的那个原文件，它在文档包外面",
+         "原文 %s が文書パッケージの中にあります。source には、ユーザーから渡された元のファイル（パッケージの外にあるもの）を指定してください"),
+    "no source is given in site.json":
+        ("site.json 里没有写它的原文",
+         "site.json に原文の指定がありません"),
+    "the source is not a text file and cannot be compared: %s":
+        ("原文不是文本文件，没法逐字比：%s",
+         "原文がテキストファイルではないため照合できません：%s"),
+    "source not found: %s":
+        ("找不到原文 %s",
+         "原文が見つかりません：%s"),
+    "the source is not encoded in UTF-8: %s":
+        ("原文不是 UTF-8 编码：%s",
+         "原文が UTF-8 ではありません：%s"),
+    'Does not match the source %s. The first difference is here. Source: "%s" Package: "%s". The original text must not be changed, dropped or reordered':
+        ("和原文 %s 对不上。从这里开始不一样——原文：「%s」 文档包：「%s」。原文的字不能改、不能漏、不能调先后",
+         "原文 %s と一致しません。最初に異なる箇所 — 原文：「%s」 パッケージ：「%s」。原文の文字は変更、欠落、並べ替えができません"),
+    "%s already exists. Add --force to overwrite it":
+        ("已经有 %s 了。要覆盖请加 --force",
+         "%s は既に存在します。上書きするには --force を付けてください"),
+    "Template not found: %s":
+        ("找不到模板 %s",
+         "テンプレートが見つかりません：%s"),
+    "%s must appear %d time(s) in the template":
+        ("模板里的 %s 应该出现 %d 次",
+         "テンプレート内の %s は %d 回でなければなりません"),
+    "Package: %s":
+        ("文档包：%s",
+         "文書パッケージ：%s"),
+    "Error: %s":
+        ("错误：%s",
+         "エラー：%s"),
+    "No page was generated. Errors: %d.":
+        ("没有生成页面。共 %d 处错误。",
+         "ページは生成されませんでした。エラー %d 件。"),
+    "%s is from an earlier run, not this one.":
+        ("%s 是以前生成的，不是这一次的。",
+         "%s は以前に生成されたもので、今回のものではありません。"),
+    "Documents: %d; headings: %d (%d added); keywords: %d; images in the package: %d; formulas: %d (%d typeset, %d left as source)":
+        ("文档 %d 份，标题 %d 个（后来起的 %d 个），关键词 %d 个，放进包里的图片 %d 张，公式 %d 个（排好版 %d 个，保留原码 %d 个）",
+         "文書 %d 件、見出し %d 個（整理時に付けたもの %d 個）、キーワード %d 個、パッケージ内の画像 %d 枚、数式 %d 個（組版 %d 個、元のコードのまま %d 個）"),
+    "Matches the source: %s ← %s":
+        ("和原文一致：%s ← %s",
+         "原文と一致：%s ← %s"),
+    "Not compared with a source: %s (%s)":
+        ("没有和原文比：%s（%s）",
+         "原文と照合していません：%s（%s）"),
+    "Jumps: %d, to %d headings; of %d paragraphs, %d contain a jump; the most-linked heading receives jumps from %d sections, limit %d (%d sections have body text)":
+        ("跳转：%d 处，指向 %d 个标题；%d 段里有 %d 段带跳转；一个标题最多收到 %d 个小节的跳转，上限 %d 个（有正文的小节 %d 个）",
+         "ジャンプ：%d 箇所、対象の見出し %d 個。%d 段落のうち %d 段落にジャンプがあります。1 つの見出しが受けるジャンプは最大 %d 節から、上限 %d 節（本文のある節 %d 個）"),
+    'Long heading without nav (width %d, above %d): %s "%s"':
+        ("没写 nav 的长标题（宽 %d，超过 %d）：%s「%s」",
+         "nav のない長い見出し（幅 %d、%d 超）：%s「%s」"),
+    "Images: %s":
+        ("图片：%s",
+         "画像：%s"),
+    "none":
+        ("没有",
+         "なし"),
+    "embedded in the page file":
+        ("放进了网页文件里",
+         "ページのファイルに埋め込みました"),
+    "in the images folder next to the page (%.1f MB in total)":
+        ("放在页面旁边的 images 文件夹里（加起来 %.1f MB）",
+         "ページと同じ場所の images フォルダーにあります（合計 %.1f MB）"),
+    "Page: %s (%.0f KB)":
+        ("页面：%s（%.0f KB）",
+         "ページ：%s（%.0f KB）"),
+    "Check passed.":
+        ("检查通过。",
+         "チェックに合格しました。"),
+    'Incomplete: %s "%s": the image%s is loaded from a web address and cannot be seen offline (%s).':
+        ("未完成：%s「%s」里的图%s引用的是网上的地址，离线时看不到（%s）。",
+         "未完了：%s「%s」の画像%sは Web 上のアドレスを参照しており、オフラインでは表示されません（%s）。"),
+    ' "%s"':
+        ("「%s」",
+         "「%s」"),
+    'Incomplete: %s "%s": the formula %s is not typeset and is shown as source code (%s).':
+        ("未完成：%s「%s」里的公式 %s 没有排版，显示的是原来的代码（%s）。",
+         "未完了：%s「%s」の数式 %s は組版されず、元のコードのまま表示されます（%s）。"),
+    'Incomplete: %s "%s": the link to %s cannot be opened from the page, so only its text is kept.':
+        ("未完成：%s「%s」里指向 %s 的链接在页面上打不开，只留了字。",
+         "未完了：%s「%s」の %s へのリンクはページから開けないため、文字だけを残しました。"),
+}
+
+
+def t(text):
+    """把一句英文换成现在这个语言的说法。"""
+    return text if LANG == "en" else TEXTS[text][0 if LANG == "zh-CN" else 1]
+
+
 class Problems:
     """收集错误。错误有一条就不生成页面。"""
 
@@ -65,7 +291,7 @@ class Problems:
         self.errors = []
 
     def error(self, where, text):
-        self.errors.append((where + "：" if where else "") + text)
+        self.errors.append((where + t(": ") if where else "") + text)
 
 
 def esc(text, quote=True):
@@ -73,8 +299,8 @@ def esc(text, quote=True):
 
 
 def width(text):
-    """目录里占多宽：汉字、假名、全角符号算 1，其余算半个。"""
-    return sum(1 if unicodedata.east_asian_width(c) in "WF" else 0.5 for c in text)
+    """目录里占多宽：每个字符都算，空格和标点也算。汉字、假名、全角符号一个算 2，其余的一个算 1。"""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
 
 
 def squash(text):
@@ -153,7 +379,7 @@ def split_marks(text):
                 elif item.startswith("key="):
                     marks["key"] += [k.strip() for k in item[5:-1].split("|") if k.strip()]
                 else:
-                    marks["nav"] = item[5:-1].strip()
+                    marks["nav"] = squash(item[5:-1])
             lines[i] = m.group(1) + m.group(2) + " " + title
         heads.append({"line": i + 1, "level": len(m.group(2)), "title": title, **marks})
     return "\n".join(lines), heads
@@ -210,25 +436,25 @@ def render_tex(source, block):
     """
     for name in re.findall(r"\\(?:begin|end)\s*\{([^}]*)\}", source):
         if name not in ENVS:
-            return None, "用了不认识的环境 " + name
+            return None, t("unsupported environment %s") % name
     for cmd in re.findall(r"\\(?:[A-Za-z]+\*?|.)", source):
         if not known(cmd):
-            return None, "用了不认识的命令 " + cmd
+            return None, t("unsupported command %s") % cmd
     if "&" in source.replace(r"\&", "") and not re.search(r"\\begin\s*\{", source):
-        return None, "有对齐用的 & 却没有环境"
+        return None, t("an alignment & without an environment")
     depth = 0
     for ch in re.sub(r"\\.", "", source):      # 先去掉 \{ \} 这类写法，再数花括号
         depth += 1 if ch == "{" else -1 if ch == "}" else 0
         if depth < 0:
             break
     if depth != 0:
-        return None, "花括号不成对"
+        return None, t("unbalanced braces")
     try:
         out = tex_to_mathml(source, display="block" if block else "inline")
     except Exception as e:   # 转换程序自己报的错
-        return None, "转换程序报错 " + type(e).__name__
+        return None, t("the converter raised %s") % type(e).__name__
     if "\\" in out or "<mi>&</mi>" in out or "&amp;" in out:
-        return None, "转出来的结果里漏出了没处理的东西"
+        return None, t("the converted result contains unprocessed code")
     return out, None
 
 
@@ -406,19 +632,19 @@ class Renderer:
             self.pkg.remote_images.append({"doc": self.doc.file, "head": self.here(), "alt": alt, "url": url})
             return '<img src="%s" alt="%s"%s>' % (esc(url), esc(alt), more)
         if re.match(r"(?i)^data:", url):
-            self.problems.error(self.where(), "图片要放在文档包的 images 文件夹里，不能把图片的内容直接写在文档里")
+            self.problems.error(self.where(), t("Images must be files in the package's images folder; image data cannot be written directly into a document"))
             return ""
         rel = os.path.normpath(unquote(url)).replace("\\", "/")
         full = os.path.join(self.pkg.root, rel)
         ext = os.path.splitext(rel)[1].lower()
         if rel.startswith("../") or os.path.isabs(rel):
-            self.problems.error(self.where(), "图片必须在文档包里面：" + url)
+            self.problems.error(self.where(), t("The image must be inside the package: %s") % url)
             return ""
         if not os.path.isfile(full):
-            self.problems.error(self.where(), "找不到图片 " + url)
+            self.problems.error(self.where(), t("Image not found: %s") % url)
             return ""
         if ext not in IMAGE_TYPES:
-            self.problems.error(self.where(), "浏览器显示不了这种图片（%s），请转成 PNG：%s" % (ext or "没有扩展名", url))
+            self.problems.error(self.where(), t("Browsers cannot display this image format (%s). Convert it to PNG: %s") % (ext or t("no extension"), url))
             return ""
         self.pkg.images.setdefault(rel, full)
         return '<img src="%s" alt="%s"%s>' % ("\0IMG:" + rel + "\0", esc(alt), more)
@@ -561,41 +787,44 @@ def read_text(path):
 
 
 def load(root, problems):
+    global LANG
     pkg = Package(root)
     site = os.path.join(pkg.root, "site.json")
     if not os.path.isdir(pkg.root):
-        problems.error("", "找不到文档包 " + root)
+        problems.error("", t("Package not found: %s") % root)
         return pkg
     if not os.path.isfile(site):
-        problems.error("site.json", "文档包里没有这个文件")
+        problems.error("site.json", t("This file is not in the package"))
         return pkg
     try:
         info = json.loads(read_text(site))
     except (ValueError, UnicodeDecodeError) as e:
-        problems.error("site.json", "读不了：" + str(e))
+        problems.error("site.json", t("Cannot be read: %s") % e)
         return pkg
     if not isinstance(info, dict):
-        problems.error("site.json", "最外层应该是一对花括号")
+        problems.error("site.json", t("The top level must be an object (a pair of braces)"))
         return pkg
     pkg.title = info.get("title") if isinstance(info.get("title"), str) else ""
     pkg.lang = info.get("lang") if isinstance(info.get("lang"), str) else ""
+    if pkg.lang in LANGS:
+        LANG = pkg.lang             # 从这里起，打印的字用这个语言
     if not pkg.title.strip():
-        problems.error("site.json", "title（网站的名字）没有写")
+        problems.error("site.json", t("title (the site name) is missing"))
     if pkg.lang not in LANGS:
-        problems.error("site.json", "lang（界面语言）要写 zh-CN、ja 或 en，现在是 " + json.dumps(info.get("lang"), ensure_ascii=False))
+        problems.error("site.json", t("lang (the interface language) must be zh-CN, ja or en; it is %s") % json.dumps(info.get("lang"), ensure_ascii=False))
     docs = info.get("docs")
     if not isinstance(docs, list) or not docs:
-        problems.error("site.json", "docs（文档的先后）要是一个不空的列表")
+        problems.error("site.json", t("docs (the order of the documents) must be a non-empty list"))
         return pkg
     for i, item in enumerate(docs, 1):
         file = item if isinstance(item, str) else item.get("file") if isinstance(item, dict) else None
         source = item.get("source") if isinstance(item, dict) else None
         if not isinstance(file, str) or not file.strip():
-            problems.error("site.json", "docs 的第 %d 项没有写文件名" % i)
+            problems.error("site.json", t("Item %d of docs has no file name") % i)
             continue
         rel = os.path.normpath(file).replace("\\", "/")
         if rel in pkg.by_file:
-            problems.error("site.json", "docs 里 %s 写了两次" % file)
+            problems.error("site.json", t("%s appears twice in docs") % file)
             continue
         doc = Doc(pkg, len(pkg.docs) + 1, rel, source if isinstance(source, str) and source.strip() else None)
         pkg.docs.append(doc)
@@ -610,12 +839,12 @@ def parse(pkg, problems):
         path = os.path.join(pkg.root, doc.file)
         doc.tokens, doc.marks, doc.heads, doc.seen, doc.count, doc.body = [], [], [], 0, 0, ""
         if not os.path.isfile(path):
-            problems.error(doc.file, "文档包里没有这个文件")
+            problems.error(doc.file, t("This file is not in the package"))
             continue
         try:
             doc.raw = read_text(path)
         except UnicodeDecodeError:
-            problems.error(doc.file, "不是 UTF-8 编码")
+            problems.error(doc.file, t("Not encoded in UTF-8"))
             continue
         clean, doc.marks = split_marks(doc.raw)
         doc.tokens = md(clean)
@@ -629,7 +858,7 @@ def collect(pkg, problems):
         ok = len(tops) == len(doc.marks) and all(
             t.get("style") == "atx" and t["attrs"]["level"] == m["level"] for t, m in zip(tops, doc.marks))
         if not ok:
-            problems.error(doc.file, "标题认不准。标题请都写成单独一行、以 # 开头的样子，不要写在列表或引用里面")
+            problems.error(doc.file, t("The headings could not be identified reliably. Write every heading on its own line starting with #, not inside a list or a quotation"))
         doc.heads, stack = [], []
         for n, t in enumerate(tops):
             level = t["attrs"]["level"]
@@ -672,48 +901,48 @@ def check_structure(pkg, problems):
         heads = doc.heads
         first = next((t for t in doc.tokens if t["type"] != "blank_line"), None)
         if not heads or first is None or first["type"] != "heading" or heads[0]["level"] != 1:
-            problems.error(doc.file, "开头要是一个一级标题（# 文档的名字）")
+            problems.error(doc.file, t("The document must begin with one level-1 heading (# Document name)"))
         if sum(1 for h in heads if h["level"] == 1) > 1:
-            problems.error(doc.file, "一级标题只能有一个。一份文档一个文件，有几个就拆成几个文件")
+            problems.error(doc.file, t("Only one level-1 heading is allowed. One document per file: split the file into one file per level-1 heading"))
         last = 0
         for h in heads:
-            where = "%s 第 %d 行「%s」" % (doc.file, h["line"], h["title"])
+            where = t('%s line %d "%s"') % (doc.file, h["line"], h["title"])
             if last and h["level"] > last + 1:
-                problems.error(where, "标题跳级了：上一个是 %d 级，这一个是 %d 级" % (last, h["level"]))
+                problems.error(where, t("A heading level is skipped: the previous heading is level %d and this one is level %d") % (last, h["level"]))
             last = h["level"]
             if not h["title"]:
-                problems.error(where, "标题是空的")
-            limit = "最多 %d 个汉字，英文 %d 个字母" % (NAV_MAX, NAV_MAX * 2)
-            long = width(h["title"]) > NAV_LONG
+                problems.error(where, t("The heading is empty"))
+            counting = t("Width counts every character, spaces and punctuation included: 1 each, and 2 for each CJK character, kana or full-width symbol")
+            wide = width(h["title"])
+            long = wide > NAV_LONG
             nav, number = h["nav"], number_of(h["title"])
-            if h["made"] and width(h["title"]) > NAV_MAX:
-                problems.error(where, "这个标题是后来起的，直接起短一些（%s）" % limit)
+            if h["made"] and wide > NAV_MAX:
+                problems.error(where, t("This heading was added during organizing. Its width is %d, above the limit of %d: make it shorter. %s") % (wide, NAV_MAX, counting))
             elif nav is None:
                 if long:
                     pkg.long_titles.append(h)
             elif not long:
-                problems.error(where, "这个标题不算长（超过 %d 个汉字、英文 %d 个字母才算），不用写 nav，把它去掉。目录里写不下时会自己换行" % (
-                    NAV_LONG, NAV_LONG * 2))
+                problems.error(where, t("This heading is not long: its width is %d, and only a heading wider than %d counts as long. Remove nav: a heading that does not fit in the table of contents wraps by itself. %s") % (wide, NAV_LONG, counting))
             elif not nav[len(number):].strip() if nav.startswith(number) else not nav.strip():
-                problems.error(where, "短标题是空的" if not nav.strip() else "短标题「%s」只剩编号了" % nav)
+                problems.error(where, t("nav is empty") if not nav.strip() else t('nav "%s" contains only the number') % nav)
             elif width(nav) > NAV_MAX:
-                problems.error(where, "短标题「%s」还是太长（%s）。再删一些；删不出合适的就不写 nav" % (nav, limit))
+                problems.error(where, t('nav "%s" is still too long: its width is %d, above the limit of %d. Delete more, or omit nav if no suitable short form remains. %s') % (nav, width(nav), NAV_MAX, counting))
             elif number and number_of(nav) != number:
-                problems.error(where, "短标题「%s」丢了原标题开头的编号「%s」" % (nav, number))
+                problems.error(where, t('nav "%s" has lost the number "%s" at the start of the heading') % (nav, number))
             elif not cut_from(nav, h["title"]):
-                problems.error(where, "短标题「%s」里有原标题没有的字。短标题只能从原标题里删字得来：不翻译，不换词，英文单词不拆开" % nav)
+                problems.error(where, t('nav "%s" contains text that is not in the heading. nav may only be made by deleting from the heading: no translation, no substitution, no splitting of words') % nav)
             section = (doc.body if h["level"] == 1 else h["body"]).lower()
             for k in h["key"]:
                 low = k.lower()
                 if len(k) < KEY_MIN:
-                    problems.error(where, "关键词「%s」太短，至少 %d 个字符" % (k, KEY_MIN))
+                    problems.error(where, t('Keyword "%s" is too short: at least %d characters') % (k, KEY_MIN))
                 elif low not in h["title"].lower():
-                    problems.error(where, "关键词「%s」不是这个标题里的字" % k)
+                    problems.error(where, t('Keyword "%s" is not part of this heading') % k)
                 elif h["made"] and low not in section:
-                    problems.error(where, "这个标题是后来起的，关键词「%s」在这一节的原文里没有出现过" % k)
+                    problems.error(where, t('This heading was added during organizing, and keyword "%s" does not appear in the original text of its section') % k)
                 elif low in keys and keys[low] is not h:
                     other = keys[low]
-                    problems.error(where, "关键词「%s」和 %s 第 %d 行「%s」重复了。一个词只能写在一个标题上" % (
+                    problems.error(where, t('Keyword "%s" is also used by %s line %d "%s". A keyword may be written on only one heading') % (
                         k, other["doc"].file, other["line"], other["title"]))
                 else:
                     keys[low] = h
@@ -734,9 +963,9 @@ def check_links(pkg, problems):
         if got["count"] > pkg.link_max:
             h = got["head"]
             spelled = {k.lower(): k for k in h["key"]}
-            words = "、".join("「%s」%d 个" % (spelled.get(k, k), n) for k, n in sorted(got["by"].items(), key=lambda kv: -kv[1]))
-            problems.error("%s 第 %d 行「%s」" % (h["doc"].file, h["line"], h["title"]),
-                           "有 %d 个小节会跳到这个标题，超过上限 %d 个。这些跳转来自关键词：%s。去掉其中到处都出现的词" % (
+            words = t(", ").join(t('"%s" %d') % (spelled.get(k, k), n) for k, n in sorted(got["by"].items(), key=lambda kv: -kv[1]))
+            problems.error(t('%s line %d "%s"') % (h["doc"].file, h["line"], h["title"]),
+                           t("%d sections would jump to this heading, above the limit of %d. The jumps come from these keywords: %s. Remove the ones that appear everywhere") % (
                                got["count"], pkg.link_max, words))
 
 
@@ -781,27 +1010,33 @@ def check_sources(pkg, problems):
         if doc.source:
             groups.setdefault(doc.source, []).append(doc)
         else:
-            pkg.not_compared.append((doc.file, "site.json 里没有写它的原文"))
+            pkg.not_compared.append((doc.file, t("no source is given in site.json")))
+    inside = os.path.normcase(os.path.realpath(pkg.root))
     for source, docs in groups.items():
         path = source if os.path.isabs(source) else os.path.join(pkg.root, source)
-        names = "、".join(d.file for d in docs)
+        names = t(", ").join(d.file for d in docs)
+        # 原文要在文档包外面。指向包里的文件（哪怕是文档自己），比出来一定一样，等于没比
+        real = os.path.normcase(os.path.realpath(path))
+        if real == inside or real.startswith(inside + os.sep):
+            problems.error(names, t("The source %s is inside the package. Point source at the original file the user provided, outside the package folder") % source)
+            continue
         if os.path.splitext(path)[1].lower() not in TEXT_SOURCES:
-            pkg.not_compared += [(d.file, "原文不是文本文件，没法逐字比：" + source) for d in docs]
+            pkg.not_compared += [(d.file, t("the source is not a text file and cannot be compared: %s") % source) for d in docs]
             continue
         if not os.path.isfile(path):
-            pkg.not_compared += [(d.file, "找不到原文 " + source) for d in docs]
+            pkg.not_compared += [(d.file, t("source not found: %s") % source) for d in docs]
             continue
         try:
             a = essence(read_text(path), False)
         except UnicodeDecodeError:
-            pkg.not_compared += [(d.file, "原文不是 UTF-8 编码：" + source) for d in docs]
+            pkg.not_compared += [(d.file, t("the source is not encoded in UTF-8: %s") % source) for d in docs]
             continue
         b = "".join(essence(d.raw, True) for d in docs)
         if a == b:
             pkg.compared.append((names, source))
             continue
         i = next((n for n, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
-        problems.error(names, "和原文 %s 对不上。从这里开始不一样——原文：「%s」 文档包：「%s」。原文的字不能改、不能漏、不能调先后" % (
+        problems.error(names, t('Does not match the source %s. The first difference is here. Source: "%s" Package: "%s". The original text must not be changed, dropped or reordered') % (
             source, a[max(0, i - 12):i + 28], b[max(0, i - 12):i + 28]))
 
 
@@ -809,15 +1044,15 @@ def check_sources(pkg, problems):
 def write(pkg, out_dir, images_mode, force, problems):
     out_file = os.path.join(out_dir, "index.html")
     if os.path.exists(out_file) and not force:
-        problems.error("", "已经有 %s 了。要覆盖请加 --force" % out_file)
+        problems.error("", t("%s already exists. Add --force to overwrite it") % out_file)
         return None
     if not os.path.isfile(SHELL):
-        problems.error("", "找不到模板 " + SHELL)
+        problems.error("", t("Template not found: %s") % SHELL)
         return None
     shell = read_text(SHELL)
     for name, times in (("{{语言}}", 1), ("{{网站标题}}", 2), ("{{正文}}", 1)):
         if shell.count(name) != times:
-            problems.error("", "模板里的 %s 应该出现 %d 次" % (name, times))
+            problems.error("", t("%s must appear %d time(s) in the template") % (name, times))
             return None
     total = sum(os.path.getsize(p) for p in pkg.images.values())
     embed = images_mode == "embed" or (images_mode == "auto" and total <= EMBED_MAX)
@@ -845,13 +1080,14 @@ def write(pkg, out_dir, images_mode, force, problems):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="检查文档包，并生成网页")
-    ap.add_argument("package", help="文档包文件夹")
-    ap.add_argument("-o", "--out", help="输出文件夹，默认是文档包旁边的 site")
-    ap.add_argument("--force", action="store_true", help="输出文件夹里已经有 index.html 时覆盖")
+    ap = argparse.ArgumentParser(description="Validate a document package and generate the page")
+    ap.add_argument("package", help="the package folder")
+    ap.add_argument("-o", "--out", help="output folder; defaults to site next to the package")
+    ap.add_argument("--force", action="store_true", help="overwrite an index.html that already exists in the output folder")
     ap.add_argument("--images", choices=("auto", "embed", "folder"), default="auto",
-                    help="图片放进网页文件里（embed）还是放在旁边的文件夹（folder）。auto：加起来不超过 15 MB 就放进去")
-    ap.add_argument("--check", action="store_true", help="只检查，不生成页面")
+                    help="embed images in the page file (embed) or put them in a folder next to it (folder); "
+                         "auto embeds them when they total 15 MB or less")
+    ap.add_argument("--check", action="store_true", help="validate only; do not generate the page")
     args = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -874,44 +1110,47 @@ def main():
     if not problems.errors and not args.check:
         result = write(pkg, out_dir, args.images, args.force, problems)
 
-    print("文档包：" + pkg.root)
+    print(t("Package: %s") % pkg.root)
     if problems.errors:
         for e in problems.errors:
-            print("错误：" + e)
-        print("没有生成页面。共 %d 处错误。" % len(problems.errors))
+            print(t("Error: %s") % e)
+        print(t("No page was generated. Errors: %d.") % len(problems.errors))
         old = os.path.join(out_dir, "index.html")
         if not args.check and os.path.exists(old):
-            print("%s 是以前生成的，不是这一次的。" % old)
+            print(t("%s is from an earlier run, not this one.") % old)
         return 1
     heads = [h for d in pkg.docs for h in d.heads]
     done = [f for f in pkg.formulas if f["ok"]]
-    print("文档 %d 份，标题 %d 个（后来起的 %d 个），关键词 %d 个，放进包里的图片 %d 张，公式 %d 个（排好版 %d 个，保留原码 %d 个）" % (
+    print(t("Documents: %d; headings: %d (%d added); keywords: %d; images in the package: %d; formulas: %d (%d typeset, %d left as source)") % (
         len(pkg.docs), len(heads), sum(1 for h in heads if h["made"]), sum(len(h["key"]) for h in heads),
         len(pkg.images), len(pkg.formulas), len(done), len(pkg.formulas) - len(done)))
     for names, source in pkg.compared:
-        print("和原文一致：%s ← %s" % (names, source))
+        print(t("Matches the source: %s ← %s") % (names, source))
     for file, why in pkg.not_compared:
-        print("没有和原文比：%s（%s）" % (file, why))
+        print(t("Not compared with a source: %s (%s)") % (file, why))
     if pkg.links:
-        print("跳转：%d 处，指向 %d 个标题；%d 段里有 %d 段带跳转；一个标题最多收到 %d 个小节的跳转，上限 %d 个（有正文的小节 %d 个）" % (
+        print(t("Jumps: %d, to %d headings; of %d paragraphs, %d contain a jump; the most-linked heading receives jumps from %d sections, limit %d (%d sections have body text)") % (
             len(pkg.links), pkg.link_targets, pkg.paras, pkg.paras_linked, pkg.link_top, pkg.link_max, len(pkg.sections)))
     for h in pkg.long_titles:
-        print("没写短标题、目录拉到最宽也要换行的标题：%s「%s」" % (h["doc"].file, h["title"]))
+        print(t('Long heading without nav (width %d, above %d): %s "%s"') % (
+            width(h["title"]), NAV_LONG, h["doc"].file, h["title"]))
     if result:
         out_file, embed, total = result
-        print("图片：%s" % ("没有" if not pkg.images else "放进了网页文件里" if embed else "放在页面旁边的 images 文件夹里（加起来 %.1f MB）" % (total / 1048576)))
-        print("页面：%s（%.0f KB）" % (out_file, os.path.getsize(out_file) / 1024))
+        print(t("Images: %s") % (t("none") if not pkg.images else t("embedded in the page file") if embed else t("in the images folder next to the page (%.1f MB in total)") % (total / 1048576)))
+        print(t("Page: %s (%.0f KB)") % (out_file, os.path.getsize(out_file) / 1024))
     else:
-        print("检查通过。")
+        print(t("Check passed."))
     # 下面这几种是做出来了、但和原文不完全一样的地方。交付时要原样告诉用户。
     for r in pkg.remote_images:
-        print("未完成：%s「%s」里的图%s引用的是网上的地址，离线时看不到（%s）。" % (
-            r["doc"], r["head"], "「%s」" % brief(r["alt"]) if r["alt"].strip() else "", r["url"]))
+        print(t('Incomplete: %s "%s": the image%s is loaded from a web address and cannot be seen offline (%s).') % (
+            r["doc"], r["head"], t(' "%s"') % brief(r["alt"]) if r["alt"].strip() else "", r["url"]))
     for f in pkg.formulas:
         if not f["ok"]:
-            print("未完成：%s「%s」里的公式 %s 没有排版，显示的是原来的代码（%s）。" % (f["doc"], f["head"], brief(f["source"], 60), f["why"]))
+            print(t('Incomplete: %s "%s": the formula %s is not typeset and is shown as source code (%s).') % (
+                f["doc"], f["head"], brief(f["source"], 60), f["why"]))
     for d in pkg.dead_links:
-        print("未完成：%s「%s」里指向 %s 的链接在页面上打不开，只留了字。" % (d["doc"], d["head"], d["url"]))
+        print(t('Incomplete: %s "%s": the link to %s cannot be opened from the page, so only its text is kept.') % (
+            d["doc"], d["head"], d["url"]))
     return 0
 
 

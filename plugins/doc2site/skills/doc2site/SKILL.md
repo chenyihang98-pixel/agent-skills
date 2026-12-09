@@ -1,183 +1,221 @@
 ---
 name: doc2site
-description: 把用户给的一份或多份文档，或一大段没有分节的文字，原样做成一个单页的阅读网站：左边是按标题生成的目录，带搜索、标题关键词跳转、字号和白天夜间切换。用户想把文档、笔记、讲稿、手册、资料做成网站、网页、文档站、学习页，或者想要一个能查、能翻的页面时，都用这个 skill，即使没有说出“网站”两个字。例如：“把这些文档做成网站”“把我的笔记整理成一个网页”“make a site from these docs”“turn my notes into a browsable page”“この資料をサイトにして”“ドキュメントを読みやすいページにまとめて”。不用于：做产品官网、落地页、带登录或后台的应用、幻灯片；也不用于需要改写、总结、翻译原文的任务。
+description: Turns one or more of the user's documents, or a long text without sections, into a single-page reading site with the original text unchanged. The page has a table of contents built from the headings, search, jumps from heading keywords, text-size control and light and dark modes. Use this skill whenever the user wants documents, notes, lecture scripts, manuals or reference material made into a site, a web page, a docs site or a study page, or wants a page that can be searched and browsed, even when the word “site” is not used. Typical requests are “make a site from these docs”, “turn my notes into a browsable page”, “把这些文档做成网站”, “把我的笔记整理成一个网页”, “この資料をサイトにして” and “ドキュメントを読みやすいページにまとめて”. Not for product websites, landing pages, applications with login or an admin area, or slides, and not for tasks that rewrite, summarize or translate the original text.
 ---
 
-# 文档做成阅读网站
+# Turning documents into a reading site
 
-用户给什么都行：PDF、Word、Markdown、直接贴进来的文字。你先把它整理成一个规范的**文档包**，再运行脚本，由脚本照着文档包生成页面。页面的代码不由你写。
+The user may provide anything: PDF, Word, Markdown, or text pasted into the conversation. First organize it into a well-formed **document package**, then run the script, which generates the page from the package. You do not write the page code.
 
-## 流程
+## Workflow
 
-直接开始做，不先说打算怎么做。
+Start working directly. Do not first describe what you intend to do.
 
-1. 读用户给的全部内容。读不了的照实说，不猜、不编
-2. 建一个输出文件夹。用户没指定位置时，放在他的文档旁边，叫 `doc2site-out`。在里面的 `package/` 里写文档包
-3. 运行脚本：
+1. Read everything the user provided. If something cannot be read, say so. Do not guess or invent content
+2. Create an output folder. If the user did not specify a location, put it next to their documents and name it `doc2site-out`. Write the document package in its `package/` subfolder
+3. Check the package with the script. It is `scripts/build.py` in this skill's folder, the folder that contains this `SKILL.md`. With `--check` it validates the package and generates nothing:
 
    ```
-   python scripts/build.py doc2site-out/package -o doc2site-out/site
+   python <skill folder>/scripts/build.py doc2site-out/package --check
    ```
 
-4. 脚本打印「错误」时，按提示改文档包，再运行，直到通过。怎么改见“改错的规矩”
-5. 按“交付时的回复”告诉用户
+4. When the script prints errors, fix the package as the messages say and check again until it passes. See “Rules for fixing errors”
+5. When the output lists long headings without `nav`, review each of them as “Short titles in the table of contents” describes, and check again after any change. Go on when the check passes and every listed heading has been reviewed. Headings may remain in the list
+6. Generate the page:
 
-脚本需要 Python 3.10 以上，不用装别的东西，不联网。没有 Python 时停下来告诉用户，不要自己手写页面。
+   ```
+   python <skill folder>/scripts/build.py doc2site-out/package -o doc2site-out/site
+   ```
 
-输出文件夹里已经有 `index.html` 时，脚本不会覆盖。先问用户，同意了再加 `--force`。
+7. Tell the user, following “The reply on delivery”
 
-## 文档包
+The script requires Python 3.10 or later. It needs nothing else installed and does not use the network. If Python is not available, stop and tell the user. Do not write the page by hand.
+
+If the output folder already contains `index.html`, the script does not overwrite it. Ask the user first, and add `--force` only after they agree.
+
+## The document package
 
 ```
 package/
-├─ site.json     网站的名字、界面语言、文档的先后
-├─ 01-xxx.md     一份文档一个文件
+├─ site.json     site name, interface language, order of the documents
+├─ 01-xxx.md     one file per document
 ├─ 02-yyy.md
-└─ images/       文档里用到的图
+└─ images/       images used in the documents
 ```
 
-完整的写法在 `references/package.md`，第一次用之前读一遍。要点：
+The full format is in `references/package.md`. Read it once before first use. Key points:
 
-- 一份文档一个 Markdown 文件，UTF-8 编码
-- 每个文件开头有且只有一个一级标题，是这份文档的名字
-- 小标题一级一级往下，不跳级。目录就照这些标题生成
-- 标题行的末尾可以带标注：`{key="词1|词2" nav="短标题" made}`
-- 原文的字不改，先后不动
+- One Markdown file per document, encoded in UTF-8
+- Each file begins with exactly one level-1 heading, which is the name of the document
+- Subheadings go down one level at a time, without skipping a level. The table of contents is generated from these headings
+- A heading line may end with annotations: `{key="term1|term2" nav="short title" made}`
+- The original text is not changed, and its order is kept
 
-`site.json` 里的 `lang` 填用户和你说话用的语言：中文填 `zh-CN`，日文填 `ja`，其他填 `en`。页面上按钮的文字跟着它变。正文不翻译。
+Set `lang` in `site.json` to the language the user is using with you: `zh-CN` for Chinese, `ja` for Japanese, `en` for any other language. The interface text of the page and the output of the script follow it. The body is not translated.
 
-## 整理时的规矩
+## Rules for organizing
 
-### 原文
+### The original text
 
-- 原文是 Markdown 或纯文本时，用**复制文件**的方式放进文档包，然后只改标题那几行。不要把整篇重新打一遍
-- 在 `site.json` 里给每份文档写上 `source`，也就是原文件的路径。脚本会拿它和文档包逐字比
-- 一个文件里有好几个一级标题时，按一级标题拆成几份文档。只有一份很长的文档时，也可以按它最大的一层小标题拆开。拆出来的几份，`source` 都写同一个原文件
+- When the source is Markdown or plain text, put it into the package by **copying the file**, then change only the heading lines. Do not retype the text
+- In `site.json`, give each document a `source`: the path of the file the user provided, at the place where the user put it. It is not a copy you made, and it is never a file inside the package. The script compares the package with it character by character, and reports an error when `source` points inside the package
+- When one file contains several level-1 headings, split it into one document per level-1 heading. A single very long document may also be split at its highest level of subheadings. Documents split from the same file all take that file as their `source`
 
-### 没有标题的文字
+### Text without headings
 
-- 按内容分成几个部分，每部分做一份文档，起一个标题。每份里面再按内容分小节，起小标题
-- 你起的标题都要带 `made`
-- 标题用原文的语言，尽量用原文里的词
-- 只加标题。原文的字不改，先后不动
+- Divide the text into parts by content. Make each part a document and give it a title. Within each document, divide the text into sections by content and give each a heading
+- Every heading you add carries `made`
+- Write headings in the language of the original, using its words as far as possible
+- Add headings only. The original text is not changed, and its order is kept
 
-### 目录里的短标题
+### Short titles in the table of contents
 
-目录里显示的就是原标题。写不下时它自己换行，读者把目录拖宽就是一行，这些都不用你管。
+The table of contents shows the original headings. A heading that does not fit wraps by itself, and the reader can drag the table of contents wider. None of this needs your attention.
 
-只有很长的标题才写短标题：超过 24 个汉字（英文 48 个字母），目录拉到最宽也放不下一行的。短的写进 `nav`，目录显示短的，正文里的标题不变。没超过的不写。
+Write a short title only for a long heading: one whose width, as the script measures it, is more than 48. Put the short form in `nav`. The table of contents then shows the short form, and the heading in the body stays unchanged. Do not write `nav` for a heading whose width is 48 or less.
 
-短标题是从原标题里删字删出来的，不是重新起的：
+Width is counted over the heading as it is displayed, without the `#` marks, the annotation in braces, and Markdown marks such as `**`:
 
-- 只删不换。留下的字都是原标题里的，先后不变。不翻译，不换同义词，不改数字的写法。英文单词要么整个留下，要么整个删掉
-- 标题开头的编号（`2.3`、`5.`、`①`）原样留着
-- 留下能让人认出这一节、并且和前后几个标题分得开的词。否定词、比较的对象、关键的限定不能删
-- 短标题自己不超过 14 个汉字（英文 28 个字母）
-- 删不出合适的就不写 `nav`，目录里显示完整的标题
+- A CJK character, a kana or a full-width symbol counts 2
+- Every other character counts 1: letters, digits, punctuation marks, and spaces
+- For text without characters of the first kind, the width is therefore the length of the text as a string, spaces included
+
+| Text | Width | How it adds up |
+|---|---|---|
+| `What is a token in an LLM?` | 26 | 19 letters, 6 spaces, 1 question mark |
+| `prompts and prompt engineering` | 30 | 27 letters, 3 spaces |
+| `2.3 上下文窗口` | 14 | `2.3` is 3, the space is 1, the five CJK characters are 10 |
+
+Do not rely on a count made by eye. The script measures every heading and every `nav` in this way and prints the widths it measured. Its measurement decides.
+
+A short title is made by deleting from the original heading, not by writing a new one:
+
+- Delete only, never substitute. Everything kept comes from the original heading, in the same order. No translation, no synonyms, no change in how numbers are written. A word in Latin script is either kept whole or deleted whole. Capitalization is kept as it is: a short title may begin with a lowercase letter, also after a number
+- A number at the start of the heading (`2.3`, `5.`, `①`) is kept as it is
+- Keep the words that identify the section and distinguish it from the neighbouring headings. Negations, the objects of a comparison and key qualifiers must not be deleted
+- The result must read naturally as a heading. A noun phrase is acceptable, and so is a list whose items are joined by commas or “and”. A complete sentence is not required. Do not leave disconnected keywords or an unfinished construction
+- The width of the short title itself is at most 28, counted in the same way, spaces included
+- If deletion does not give a short title that meets all of these rules, do not write `nav`. The table of contents shows the full heading
 
 ```markdown
-# LLM 的 Token 是什么？从工作原理到 API 费用和成本削减，通俗讲解 {nav="LLM 的 Token 是什么"}
-## 4.4 使用奖励模型的强化学习（RLHF 的优化阶段）
+# What is a token in an LLM? A plain explanation, from how it works to API pricing and cost reduction {nav="What is a token in an LLM?"}
+## 4.4 Reinforcement learning with a reward model
 ```
 
-第一个标题宽 31 个汉字，写了短标题。第二个宽 22 个半，不算长，不写。
+The first heading has a width of 99, which is more than 48, so it has a short title, and the width of the short title is 26. The second has a width of 46 (37 letters, 2 digits, 6 spaces, 1 full stop), which is not more than 48, so it has none.
 
-你起的标题（带 `made` 的）直接起短，不超过 14 个汉字，不写 `nav`。
+For the heading `4. The differences between monthly and annual billing plans`, `4. monthly and annual plans` is a readable short title. `4. monthly annual plans` is not: deleting “and” leaves disconnected keywords.
 
-### 关键词
+After each check, read what the output says about widths:
 
-跳转只跳到标题。正文里的链接不用你加，脚本会按固定的规则加。你只做一件事：在值得跳过去的标题上写出它的关键词。
+- The output lists every long heading that has no `nav`, with the width the script measured. For each of them, add `nav` when deletion gives a short title that meets all the rules above. Otherwise leave the heading without `nav`. A heading you have reviewed may stay in the list
+- An error that a `nav` is too long gives its measured width and the limit. Shorten it only if the result still meets all the other rules. Otherwise remove the `nav`
+- An error that a heading is not long gives its measured width, which is 48 or less. Remove the `nav`
+
+Headings you add (those with `made`) are written short from the start, with a width of at most 28 counted in the same way, spaces included, and have no `nav`.
+
+### Keywords
+
+Jumps go only to headings. You do not add links in the body. The script adds them by fixed rules. Your only task is to write, on each heading worth jumping to, its keywords.
 
 ```markdown
 ## plugin.json {key="plugin.json"}
-### SE（Squeeze-and-Excitation）：按通道重新加权 {key="SE|Squeeze-and-Excitation"}
+### SE (Squeeze-and-Excitation): channel reweighting {key="SE|Squeeze-and-Excitation"}
 ```
 
-- 关键词必须是这个标题里的字，一字不差。多个用 `|` 隔开
-- 写之前问一句：读者在别处看到这个词，点过去，能不能在那一节马上找到对它的集中解释？能才写
-- 只写专有的词：术语、名称、文件名、缩写。“概述”“流程”“方法”“问题”这类到处都会出现的词不写
-- 整套文档通篇都在讲的词也不写，哪怕它是术语。一套讲 LLM 的文档里，“LLM”“Token”几乎每一节都有，不需要每一节都能跳
-- 文档的名字和它里面的某个小节都讲这个词时，写在那个小节上
-- 脚本会数每个标题收到多少个小节的跳转，超过上限就报错，并列出是哪些词带来的。照着去掉太宽的词
-- 至少两个字符
-- 一个关键词只写在一个标题上。两个标题都想用同一个词时，都不写
-- 你起的标题（带 `made` 的）要多守一条：关键词必须在这一节的原文里一字不差地出现过。不要为了凑关键词去改标题
+- A keyword must be text from that heading, exactly as written there. Separate several keywords with `|`
+- Before writing a keyword, ask: when a reader sees this term elsewhere and clicks it, will they immediately find a focused explanation of it in that section? Write it only if so
+- Write only specific terms: technical terms, names, file names, abbreviations. Do not write words that appear everywhere, such as “overview”, “process”, “method” or “problem”
+- Do not write terms that the whole set of documents is about, even when they are technical terms. In a set of documents about LLMs, “LLM” and “token” appear in almost every section and do not need a jump from each of them
+- When both the title of a document and one of its sections cover the term, write it on the section
+- The script counts how many sections jump to each heading. Above the limit it reports an error and lists the keywords responsible. Remove the ones that are too broad
+- At least two characters
+- A keyword is written on one heading only. If two headings both want the same term, write it on neither
+- Headings you add (those with `made`) follow one more rule: the keyword must appear, exactly as written, in the original text of that section. Do not change a heading in order to obtain a keyword
 
-### 图和表格
+### Images and tables
 
-- 原图原样用：不重画、不压缩、不裁边、不改格式，不用一段文字代替图
-- 原文引用的图片文件，原样拷进 `images/`。Word、PDF 里存着的图，取出原图。PDF 里画出来的图表没有原图可取，把那一块高清截下来
-- 浏览器显示不了的格式才转成 PNG
-- 原文引用的是网上的图片地址时，能下载就下载下来放进 `images/`，把引用改成本地的。不能下载就保留原来的地址，交付时说明这几张图要联网才看得到
-- 原文里用 HTML 标签写的图（`<img src="…" alt="…">`）原样留着，脚本把它当图片显示。地址的处理和别的图一样
-- 图放在原文的那个位置，图的标题原样留着
-- 表格能准确转成 Markdown 表格就转。有合并的格子、结构复杂、转不准的，整张截成图，不硬转
+- Use original images as they are: no redrawing, compression, cropping or change of format, and no replacing an image with a paragraph of text
+- Copy image files referenced by the source into `images/` unchanged. For images stored inside Word or PDF files, extract the original image. A chart drawn inside a PDF has no original image to extract, so capture that region at high resolution
+- Convert an image to PNG only when browsers cannot display its format
+- When the source references an image by a web address, download it into `images/` if that is possible and change the reference to the local file. If it cannot be downloaded, keep the original address and report on delivery that these images require a network connection
+- Images written as HTML tags in the source (`<img src="…" alt="…">`) are kept as they are. The script displays them as images. Their addresses are handled like those of other images
+- An image stays at its position in the source, and its caption is kept as it is
+- Convert a table to a Markdown table when that can be done accurately. A table with merged cells or a complex structure that cannot be converted accurately is captured whole as an image, not forced into Markdown
 
-### 公式
+### Formulas
 
-- 用代码写的公式，行内写成 `$…$`，单独一行的写成上下各一行 `$$`、公式在中间
-- 正文里真正的美元符号写成 `\$`
-- 公式代码本身一个字符都不改。不要自己把公式改写成别的写法，也不要自己写 MathML
-- PDF、Word 里已经排好版的公式，截成图，不要照着重打
+- Formulas written as code are written inline as `$…$`, and on their own lines with a `$$` line above and below the formula
+- A real dollar sign in the body is written `\$`
+- Not one character of the formula code is changed. Do not rewrite a formula in another notation, and do not write MathML yourself
+- Formulas already typeset in a PDF or Word file are captured as images, not retyped
 
-### 代码和链接
+### Code and links
 
-- 代码原样放进代码块，空格和缩进不动
-- 站外的网址原样保留
-- 指向文档包里另一份文档的链接，写那份文档的文件名，如 `[见第二份](02-yyy.md)`
-- 指向用户电脑上别的文件的链接，页面上打不开，脚本会只留下字
+- Code goes into a code block unchanged, with its spaces and indentation
+- External URLs are kept as they are
+- A link to another document in the package is written with the file name of that document, such as `[see the second document](02-yyy.md)`
+- A link to some other file on the user's computer cannot be opened from the page. The script keeps only its text
 
-### 按能力来
+### Within your capability
 
-- 扫描件、图片里的字，你自己能识别就识别，不能的照实说
-- 识别出来的字没有原文可以比。交付时说明哪一份是识别出来的
-- 不为了读某个文件擅自安装软件。要装先问用户
+- For scans and text inside images, recognize the text if you can do so yourself. If you cannot, say so
+- Recognized text has no source to be compared with. On delivery, state which documents were obtained by recognition
+- Do not install software on your own in order to read a file. Ask the user first
 
-## 改错的规矩
+## Rules for fixing errors
 
-- 脚本报的错，只通过改你自己加的东西来解决：你起的标题、标题上的标注、`site.json`、图片放的位置
-- 原文的字一个都不改。脚本说“和原文对不上”，是原文被动过了，改回去
-- 改不了的，停下来告诉用户是哪一条
+- Resolve the errors the script reports only by changing what you added: the headings you wrote, the annotations on headings, `site.json`, and where images are placed
+- Never change a character of the original text. When the script says the package does not match the source, the original text has been altered. Restore it
+- If an error cannot be resolved this way, stop and tell the user which one
 
-## 不加自己的话
+## Add no words of your own
 
-页面上的字只有两种：用户原文里的，和页面自带的按钮文字。你自己写的只有三样：网站的名字、给没有标题的文字起的标题、目录里的短标题。
+The page contains only two kinds of text: the user's original text, and the interface text built into the page. You write only three things: the site name, headings for text that has none, and short titles for the table of contents.
 
-文档包里不加这些：
+Do not add any of the following to the package:
 
-- 开头的导语、结尾的总结、每节的小结
-- 解释用意的话：这一页是做什么的、这一节为什么重要、这个页面怎么用
-- 担保和安抚的话，如“内容已核对”“完整保留了原文”“可以放心使用”
-- 提醒和免责的话，如“注意”“提示”“仅供参考”
-- 生成的痕迹，如“由 AI 生成”“自动整理”、生成时间、工具的名字
-- 原文没有的表情符号、加粗和感叹号
+- An introduction at the start, a summary at the end, or a recap for each section
+- Explanations of purpose: what the page is for, why a section matters, how to use the page
+- Assurances, such as “content verified”, “the original is fully preserved” or “safe to use”
+- Reminders and disclaimers, such as “note”, “tip” or “for reference only”
+- Traces of generation, such as “generated by AI” or “automatically organized”, the time of generation, or the name of a tool
+- Emoji, bold text or exclamation marks that are not in the original
 
-你起的标题：
+Headings you add:
 
-- 只说这一节讲的是什么，用原文里的词
-- 不用“全面解析”“深入理解”“一文读懂”“揭秘”“指南”这类词
-- 不用冒号拼上副标题
+- State only what the section is about, in the words of the original
+- Do not use words such as “comprehensive”, “in-depth”, “ultimate guide”, “demystified” or “everything you need to know”
+- Do not attach a subtitle with a colon
 
-## 交付时的回复
+## The reply on delivery
 
-页面生成了，回复是这样：
+The script prints its output in the language of `lang`, and the reply uses the same language and the same labels:
 
-```
-页面：<用户能打开的路径或链接>
-未完成：<哪份文档>「<哪一节>」里的<哪一处>，<对阅读的影响和已经确定的原因>。
-```
+| `lang` | Page | Gap | No page |
+|---|---|---|---|
+| `en` | `Page:` | `Incomplete:` | `No page generated:` |
+| `zh-CN` | `页面：` | `未完成：` | `未生成页面：` |
+| `ja` | `ページ：` | `未完了：` | `ページ未生成：` |
 
-- 脚本输出里以「未完成：」开头的行，原样放进回复，一处一行
-- 脚本不知道的缺口由你补，写法一样：没读成的文件、取不出来的图、靠识别得到的文档
-- 原因只写确定的，没有确认过的不写
-- 没有缺口时，回复只有「页面」这一行
-
-页面没有生成，回复是这样：
+When the page has been generated, the reply has this form:
 
 ```
-未生成页面：<卡在哪一条>。
+Page: <a path or link the user can open>
+Incomplete: <document> "<section>": <what is missing, its effect on reading, and the confirmed cause>.
 ```
 
-输出文件夹里以前生成的页面不是这一次的，不要给用户。
+- Copy every line of the script's output that begins with the gap label into the reply unchanged, one gap per line
+- Add the gaps the script cannot know, in the same form: files that could not be read, images that could not be extracted, documents obtained by recognition
+- State only confirmed causes. Leave out anything that has not been confirmed
+- When there are no gaps, the reply is the page line alone
 
-回复里只有上面这几行。文档包在哪里，用户问了再说。用户用别的语言时，把这几行译成他的语言。
+When no page has been generated, the reply has this form:
+
+```
+No page generated: <the rule that could not be satisfied>.
+```
+
+A page left in the output folder by an earlier run is not the result of this run. Do not give it to the user.
+
+The reply contains only the lines above. Say where the document package is only if the user asks.
