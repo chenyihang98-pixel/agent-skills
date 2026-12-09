@@ -8,9 +8,7 @@
 
 <p align="center"><a href="../../README.zh-CN.md">agent-skills</a> 中的一个 skill</p>
 
-<p align="center">
-  <img src="images/demo.png" alt="doc2site 生成的页面" width="880">
-</p>
+![doc2site 生成的页面](images/demo.png)
 
 输入 PDF、Word、Markdown 或直接粘贴的文字，输出一个网页文件。左侧为根据标题生成的目录，正文为原文，不作改动。
 

@@ -8,9 +8,7 @@
 
 <p align="center"><a href="../../README.ja.md">agent-skills</a> に含まれるスキルです</p>
 
-<p align="center">
-  <img src="images/demo.ja.png" alt="doc2site が生成したページ" width="880">
-</p>
+![doc2site が生成したページ](images/demo.ja.png)
 
 PDF、Word、Markdown、またはチャットに貼り付けたテキストを入力すると、Web ページを 1 つ出力します。左側の目次は見出しから生成し、本文は原文のまま変更しません。
 
